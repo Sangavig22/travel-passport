@@ -6,6 +6,10 @@ export const colors = {
   textPrimary: '#192522',
   textSecondary: '#64716D',
   border: '#DCE3DF',
+  primarySoft: '#E9F0F1',
+  skeleton: '#E8ECE9',
+  heroEyebrow: '#D4E0E1',
+  heroBody: '#E0E8E8',
   success: '#287A51',
   error: '#B33A3A',
 } as const;
