@@ -3,7 +3,11 @@ import type { MainTabParamList } from './types';
 import { DiscoverScreen } from '../features/countries/screens/DiscoverScreen';
 import { FavouritesScreen } from '../features/favourites/screens/FavouritesScreen';
 import { AppIcon } from '../components/shared/AppIcon';
-import { colors } from '../theme/tokens';
+import { colors, spacing } from '../theme/tokens';
+import { useAppDispatch, useAppSelector } from '../app/hooks';
+import { signOut } from '../features/auth/state/authSlice';
+import { Pressable, StyleSheet } from 'react-native';
+import { AppText } from '../components/shared/AppText';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -15,12 +19,32 @@ function FavouritesTabIcon({ color, size }: { color: string; size: number }) {
   return <AppIcon name="heart" color={color} size={size} />;
 }
 
+function HeaderActions() {
+  const dispatch = useAppDispatch();
+  return (
+    <Pressable
+      onPress={() => dispatch(signOut()).then(() => undefined)}
+      accessibilityRole="button"
+      style={styles.signOut}
+    >
+      <AppText color={colors.primary} style={styles.signOutLabel}>
+        Sign out
+      </AppText>
+    </Pressable>
+  );
+}
+
 export function MainTabs() {
+  const user = useAppSelector(state => state.auth.user);
   return (
     <Tab.Navigator
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
+        headerTitle: user?.firstName
+          ? `Hello, ${user.firstName}`
+          : 'Travel Passport',
+        headerRight: HeaderActions,
       }}
     >
       <Tab.Screen
@@ -36,3 +60,12 @@ export function MainTabs() {
     </Tab.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  signOut: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.small,
+  },
+  signOutLabel: { fontWeight: '600' },
+});
