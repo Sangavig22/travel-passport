@@ -1,4 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useAppSelector } from '../app/hooks';
+import { LoadingIndicator } from '../components/shared/LoadingIndicator';
 import type { RootStackParamList } from './types';
 import { AuthNavigator } from './AuthNavigator';
 import { MainNavigator } from './MainNavigator';
@@ -6,18 +8,17 @@ import { MainNavigator } from './MainNavigator';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
+  const { isInitializing, isAuthenticated } = useAppSelector(
+    state => state.auth,
+  );
+  if (isInitializing) return <LoadingIndicator />;
   return (
-    <Stack.Navigator>
-      <Stack.Screen
-        name="Authentication"
-        component={AuthNavigator}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="MainApplication"
-        component={MainNavigator}
-        options={{ headerShown: false }}
-      />
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      {isAuthenticated ? (
+        <Stack.Screen name="MainApplication" component={MainNavigator} />
+      ) : (
+        <Stack.Screen name="Authentication" component={AuthNavigator} />
+      )}
     </Stack.Navigator>
   );
 }

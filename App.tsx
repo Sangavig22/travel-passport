@@ -3,14 +3,25 @@ import { Provider } from 'react-redux';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { store } from './src/app/store';
+import { restoreSession } from './src/features/auth/state/authSlice';
+import { useEffect } from 'react';
+
+function AppContent() {
+  useEffect(() => {
+    store.dispatch(restoreSession()).then(() => undefined);
+  }, []);
+  return (
+    <NavigationContainer>
+      <RootNavigator />
+    </NavigationContainer>
+  );
+}
 
 function App() {
   return (
     <Provider store={store}>
       <SafeAreaProvider>
-        <NavigationContainer>
-          <RootNavigator />
-        </NavigationContainer>
+        <AppContent />
       </SafeAreaProvider>
     </Provider>
   );
