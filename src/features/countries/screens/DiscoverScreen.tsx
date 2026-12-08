@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -14,7 +14,12 @@ import { AppText } from '../../../components/shared/AppText';
 import { useGetCountriesQuery } from '../api/countriesApi';
 import { CountryCard } from '../components/CountryCard';
 import { CountryCardSkeleton } from '../components/CountryCardSkeleton';
+import { CountrySearchBar } from '../components/CountrySearchBar';
+import { RegionFilterChips } from '../components/RegionFilterChips';
 import type { Country } from '../types/country';
+import type { CountryRegion } from '../types/region';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { filterCountries } from '../utils/filterCountries';
 import type {
   MainStackParamList,
   MainTabParamList,
@@ -27,13 +32,33 @@ type DiscoverNavigation = BottomTabNavigationProp<
 > &
   NativeStackNavigationProp<MainStackParamList>;
 
-function DiscoverHeader({
-  count,
-  loading,
-}: {
-  count?: number;
+type DiscoverHeaderProps = {
+  totalCount?: number;
+  matchCount?: number;
   loading: boolean;
-}) {
+  updatingSearch: boolean;
+  query: string;
+  onQueryChange: (value: string) => void;
+  onClearSearch: () => void;
+  region: CountryRegion;
+  onSelectRegion: (value: CountryRegion) => void;
+  hasFilters: boolean;
+  onClearFilters: () => void;
+};
+
+function DiscoverHeader({
+  totalCount,
+  matchCount,
+  loading,
+  updatingSearch,
+  query,
+  onQueryChange,
+  onClearSearch,
+  region,
+  onSelectRegion,
+  hasFilters,
+  onClearFilters,
+}: DiscoverHeaderProps) {
   return (
     <View>
       <View style={styles.brandLine}>
@@ -63,22 +88,50 @@ function DiscoverHeader({
         </View>
       </View>
 
+      <CountrySearchBar
+        value={query}
+        onChangeText={onQueryChange}
+        onClear={onClearSearch}
+      />
+      <RegionFilterChips
+        selectedRegion={region}
+        onSelectRegion={onSelectRegion}
+      />
+
       <View style={styles.sectionHeading}>
         <View style={styles.sectionCopy}>
           <AppText style={styles.sectionTitle}>Discover countries</AppText>
           <AppText color={colors.textSecondary} style={styles.sectionSubtitle}>
             {loading
               ? 'Gathering places for your next journey…'
-              : count === undefined
+              : updatingSearch
+              ? 'Updating matches…'
+              : matchCount === undefined || totalCount === undefined
               ? 'A world of places to get to know'
-              : `${count.toLocaleString('en-US')} ${
-                  count === 1 ? 'place' : 'places'
+              : hasFilters
+              ? `${matchCount.toLocaleString('en-US')} ${
+                  matchCount === 1 ? 'match' : 'matches'
+                } · ${totalCount.toLocaleString('en-US')} countries`
+              : `${totalCount.toLocaleString('en-US')} ${
+                  totalCount === 1 ? 'country' : 'countries'
                 } to get to know`}
           </AppText>
         </View>
-        <View style={styles.countIcon}>
-          <AppIcon name="map" color={colors.primary} size={19} />
-        </View>
+        {hasFilters ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear all filters"
+            onPress={onClearFilters}
+            style={styles.clearFiltersButton}
+          >
+            <AppIcon name="x" color={colors.primary} size={17} />
+            <AppText style={styles.clearFiltersLabel}>Clear</AppText>
+          </Pressable>
+        ) : (
+          <View style={styles.countIcon}>
+            <AppIcon name="map" color={colors.primary} size={19} />
+          </View>
+        )}
       </View>
     </View>
   );
@@ -99,40 +152,84 @@ function LoadingState() {
 }
 
 function EmptyState({
-  error,
+  mode,
+  query,
+  region,
+  hasFilters,
   onRetry,
+  onClearFilters,
 }: {
-  error: boolean;
+  mode: 'error' | 'datasetEmpty' | 'filtered';
+  query: string;
+  region: CountryRegion;
+  hasFilters: boolean;
   onRetry: () => void;
+  onClearFilters: () => void;
 }) {
+  const error = mode === 'error';
+  const filtered = mode === 'filtered';
+  const trimmedQuery = query.trim();
+  const title = error
+    ? 'The map is taking a moment'
+    : filtered && trimmedQuery && region !== 'All'
+    ? `No matches in ${region}`
+    : filtered && trimmedQuery
+    ? `No countries match “${trimmedQuery}”`
+    : filtered
+    ? `No countries found in ${region}`
+    : 'No places to show just yet';
+  const description = error
+    ? 'We couldn’t load country information. Check your connection and try again.'
+    : filtered
+    ? 'Try changing your search or region, or clear your filters to explore every country.'
+    : 'There are no countries available right now. Try refreshing in a moment.';
+
   return (
     <View style={styles.emptyState}>
       <View style={styles.emptyIcon}>
         <AppIcon
-          name={error ? 'cloud-off' : 'map'}
+          name={error ? 'cloud-off' : filtered ? 'search' : 'map'}
           color={colors.primary}
           size={28}
         />
       </View>
-      <AppText style={styles.emptyTitle}>
-        {error ? 'The map is taking a moment' : 'No places to show just yet'}
-      </AppText>
+      <AppText style={styles.emptyTitle}>{title}</AppText>
       <AppText color={colors.textSecondary} style={styles.emptyBody}>
-        {error
-          ? 'We couldn’t load country information. Check your connection and try again.'
-          : 'There are no countries available right now. Try refreshing in a moment.'}
+        {description}
       </AppText>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Retry loading countries"
-        onPress={onRetry}
-        style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
-      >
-        <AppIcon name="refresh-cw" color={colors.surface} size={16} />
-        <AppText color={colors.surface} style={styles.retryLabel}>
-          Try again
-        </AppText>
-      </Pressable>
+      {filtered && hasFilters ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Clear all filters"
+          onPress={onClearFilters}
+          style={({ pressed }) => [
+            styles.retryButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <AppIcon name="x" color={colors.surface} size={16} />
+          <AppText color={colors.surface} style={styles.retryLabel}>
+            Clear filters
+          </AppText>
+        </Pressable>
+      ) : (
+        !filtered && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading countries"
+            onPress={onRetry}
+            style={({ pressed }) => [
+              styles.retryButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <AppIcon name="refresh-cw" color={colors.surface} size={16} />
+            <AppText color={colors.surface} style={styles.retryLabel}>
+              Try again
+            </AppText>
+          </Pressable>
+        )
+      )}
     </View>
   );
 }
@@ -142,6 +239,19 @@ export function DiscoverScreen() {
   const { data, isLoading, isFetching, isError, refetch } =
     useGetCountriesQuery();
   const showLoading = isLoading || (isFetching && !data?.length);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState<CountryRegion>('All');
+  const debouncedQuery = useDebouncedValue(searchQuery, 350);
+  const filteredCountries = useMemo(
+    () => filterCountries(data ?? [], debouncedQuery, selectedRegion),
+    [data, debouncedQuery, selectedRegion],
+  );
+  const hasFilters = searchQuery.trim().length > 0 || selectedRegion !== 'All';
+  const updatingSearch = searchQuery.trim() !== debouncedQuery.trim();
+  const clearFilters = useCallback(() => {
+    setSearchQuery('');
+    setSelectedRegion('All');
+  }, []);
 
   const openCountry = useCallback(
     (country: Country) => {
@@ -158,12 +268,37 @@ export function DiscoverScreen() {
   );
 
   const listHeader = (
-    <DiscoverHeader count={data?.length} loading={showLoading} />
+    <DiscoverHeader
+      totalCount={data?.length}
+      matchCount={filteredCountries.length}
+      loading={showLoading}
+      updatingSearch={updatingSearch}
+      query={searchQuery}
+      onQueryChange={setSearchQuery}
+      onClearSearch={() => setSearchQuery('')}
+      region={selectedRegion}
+      onSelectRegion={setSelectedRegion}
+      hasFilters={hasFilters}
+      onClearFilters={clearFilters}
+    />
   );
+  const emptyMode =
+    isError && !data?.length
+      ? 'error'
+      : !data?.length
+      ? 'datasetEmpty'
+      : 'filtered';
   const emptyContent = showLoading ? (
     <LoadingState />
   ) : (
-    <EmptyState error={isError} onRetry={() => refetch()} />
+    <EmptyState
+      mode={emptyMode}
+      query={debouncedQuery}
+      region={selectedRegion}
+      hasFilters={hasFilters}
+      onRetry={() => refetch()}
+      onClearFilters={clearFilters}
+    />
   );
 
   return (
@@ -171,7 +306,7 @@ export function DiscoverScreen() {
       accessibilityLabel="Country discovery list"
       style={styles.list}
       contentContainerStyle={styles.content}
-      data={data ?? []}
+      data={filteredCountries}
       keyExtractor={country => country.cca3}
       renderItem={renderCountry}
       ItemSeparatorComponent={ListSeparator}
@@ -280,6 +415,15 @@ const styles = StyleSheet.create({
   sectionCopy: { flex: 1, gap: 4 },
   sectionTitle: { fontSize: 21, fontWeight: '700' },
   sectionSubtitle: { fontSize: 13 },
+  clearFiltersButton: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.small,
+    marginLeft: spacing.small,
+  },
+  clearFiltersLabel: { color: colors.primary, fontSize: 13, fontWeight: '700' },
   countIcon: {
     width: 42,
     height: 42,
