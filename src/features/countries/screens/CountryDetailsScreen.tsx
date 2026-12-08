@@ -1,15 +1,421 @@
-import { AppText } from '../../../components/shared/AppText';
-import { ScreenContainer } from '../../../components/shared/ScreenContainer';
-import type { MainStackParamList } from '../../../navigation/types';
+import { useLayoutEffect, useState, type ComponentProps } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../../../components/shared/AppIcon';
+import { AppText } from '../../../components/shared/AppText';
+import { useGetCountryByCodeQuery } from '../api/countriesApi';
+import type { Country } from '../types/country';
+import {
+  formatPopulation,
+  getCapital,
+  getRegion,
+} from '../utils/countryFormatting';
+import type { MainStackParamList } from '../../../navigation/types';
+import { colors, elevation, radius, spacing } from '../../../theme/tokens';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CountryDetails'>;
+type CountryIconName = ComponentProps<typeof AppIcon>['name'];
 
-export function CountryDetailsScreen({ route }: Props) {
+function recordText(value?: Record<string, string>): string {
+  if (!value) return 'Not available';
+  const entries = Object.entries(value);
+  return entries.length
+    ? entries
+        .map(([code, name]) => `${name} (${code.toUpperCase()})`)
+        .join(', ')
+    : 'Not available';
+}
+
+function currencyText(value?: Country['currencies']): string {
+  if (!value) return 'Not available';
+  const entries = Object.entries(value);
+  return entries.length
+    ? entries
+        .map(([code, currency]) =>
+          [currency.name, currency.symbol, code].filter(Boolean).join(' · '),
+        )
+        .join(', ')
+    : 'Not available';
+}
+
+function dialingText(value?: Country['idd']): string {
+  if (!value?.root) return 'Not available';
+  const codes = value.suffixes?.map(suffix => `${value.root}${suffix}`);
+  return codes?.length ? codes.join(', ') : value.root;
+}
+
+function areaText(area?: number): string {
+  return area === undefined
+    ? 'Not available'
+    : `${Math.round(area).toLocaleString('en-US')} km²`;
+}
+
+function listText(values?: string[]): string {
+  return values?.length ? values.join(', ') : 'Not available';
+}
+
+function DetailSection({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: Array<{ label: string; value: string; icon: CountryIconName }>;
+}) {
   return (
-    <ScreenContainer>
-      <AppText variant="heading">Country details</AppText>
-      <AppText>Country code: {route.params.countryCode}</AppText>
-    </ScreenContainer>
+    <View style={styles.section}>
+      <AppText style={styles.sectionTitle}>{title}</AppText>
+      <View style={styles.sectionCard}>
+        {rows.map((row, index) => (
+          <View
+            key={row.label}
+            style={[styles.factRow, index > 0 && styles.factBorder]}
+          >
+            <View style={styles.factIcon}>
+              <AppIcon name={row.icon} color={colors.primary} size={17} />
+            </View>
+            <View style={styles.factCopy}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {row.label}
+              </AppText>
+              <AppText style={styles.factValue}>{row.value}</AppText>
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
+
+function CountryHero({ country }: { country: Country }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  return (
+    <View style={styles.hero}>
+      <View style={styles.flagFrame}>
+        {country.flags.png && !imageFailed ? (
+          <Image
+            source={{ uri: country.flags.png }}
+            resizeMode="contain"
+            accessibilityLabel={
+              country.flags.alt || `Flag of ${country.name.common}`
+            }
+            onError={() => setImageFailed(true)}
+            style={styles.flag}
+          />
+        ) : (
+          <View style={styles.flagFallback}>
+            <AppIcon name="globe" color={colors.primary} size={34} />
+          </View>
+        )}
+      </View>
+      <View style={styles.nameBlock}>
+        <View style={styles.regionPill}>
+          <AppText style={styles.regionLabel}>
+            {getRegion(country.region)}
+          </AppText>
+        </View>
+        <AppText style={styles.countryName}>{country.name.common}</AppText>
+        {!!country.name.official &&
+          country.name.official !== country.name.common && (
+            <AppText color={colors.textSecondary} style={styles.officialName}>
+              {country.name.official}
+            </AppText>
+          )}
+      </View>
+    </View>
+  );
+}
+
+export function CountryDetailsScreen({ route, navigation }: Props) {
+  const { countryCode } = route.params;
+  const { data, isLoading, isError, refetch } =
+    useGetCountryByCodeQuery(countryCode);
+
+  useLayoutEffect(() => {
+    if (data?.name.common) navigation.setOptions({ title: data.name.common });
+  }, [data?.name.common, navigation]);
+
+  if (isLoading && !data) {
+    return (
+      <View style={styles.state}>
+        <ActivityIndicator color={colors.primary} size="large" />
+        <AppText color={colors.textSecondary} style={styles.stateMessage}>
+          Gathering details…
+        </AppText>
+      </View>
+    );
+  }
+
+  if (!data) {
+    return (
+      <View style={styles.state}>
+        <View style={styles.stateIcon}>
+          <AppIcon name="cloud-off" color={colors.primary} size={28} />
+        </View>
+        <AppText style={styles.stateTitle}>Country details unavailable</AppText>
+        <AppText color={colors.textSecondary} style={styles.stateMessage}>
+          We couldn’t load this country. Check your connection and try again.
+        </AppText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading country details"
+          onPress={() => refetch()}
+          style={({ pressed }) => [
+            styles.retryButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <AppIcon name="refresh-cw" color={colors.surface} size={16} />
+          <AppText color={colors.surface} style={styles.retryText}>
+            Try again
+          </AppText>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const country = data;
+  const coordinates = country.latlng?.length
+    ? `${country.latlng[0]}, ${country.latlng[1]}`
+    : 'Not available';
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      {isError && (
+        <View style={styles.refreshNotice}>
+          <AppText color={colors.error} style={styles.refreshNoticeText}>
+            Showing saved details. Could not refresh this country.
+          </AppText>
+        </View>
+      )}
+      <CountryHero country={country} />
+      <DetailSection
+        title="At a glance"
+        rows={[
+          {
+            label: 'Capital',
+            value: getCapital(country.capital),
+            icon: 'map-pin',
+          },
+          { label: 'Region', value: getRegion(country.region), icon: 'globe' },
+          {
+            label: 'Subregion',
+            value: country.subregion || 'Not available',
+            icon: 'compass',
+          },
+          {
+            label: 'Population',
+            value: formatPopulation(country.population),
+            icon: 'users',
+          },
+          { label: 'Area', value: areaText(country.area), icon: 'maximize-2' },
+        ]}
+      />
+      <DetailSection
+        title="Culture & everyday life"
+        rows={[
+          {
+            label: 'Languages',
+            value: recordText(country.languages),
+            icon: 'message-circle',
+          },
+          {
+            label: 'Currencies',
+            value: currencyText(country.currencies),
+            icon: 'credit-card',
+          },
+          {
+            label: 'Top-level domain',
+            value: listText(country.tld),
+            icon: 'at-sign',
+          },
+        ]}
+      />
+      <DetailSection
+        title="Travel details"
+        rows={[
+          {
+            label: 'Calling codes',
+            value: dialingText(country.idd),
+            icon: 'phone',
+          },
+          {
+            label: 'Time zones',
+            value: listText(country.timezones),
+            icon: 'clock',
+          },
+          {
+            label: 'Continents',
+            value: listText(country.continents),
+            icon: 'globe',
+          },
+          { label: 'Coordinates', value: coordinates, icon: 'crosshair' },
+          {
+            label: 'Borders',
+            value: listText(country.borders),
+            icon: 'share-2',
+          },
+        ]}
+      />
+      <DetailSection
+        title="Country codes"
+        rows={[
+          {
+            label: 'ISO alpha-2',
+            value: country.cca2 || 'Not available',
+            icon: 'hash',
+          },
+          { label: 'ISO alpha-3', value: country.cca3, icon: 'hash' },
+        ]}
+      />
+      {country.coatOfArms?.png && (
+        <View style={styles.coatSection}>
+          <AppText style={styles.sectionTitle}>Coat of arms</AppText>
+          <View style={styles.coatCard}>
+            <Image
+              source={{ uri: country.coatOfArms.png }}
+              resizeMode="contain"
+              accessibilityLabel={`Coat of arms of ${country.name.common}`}
+              style={styles.coatImage}
+            />
+          </View>
+        </View>
+      )}
+      <AppText
+        variant="caption"
+        color={colors.textSecondary}
+        style={styles.sourceNote}
+      >
+        Country information provided by REST Countries.
+      </AppText>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.medium, paddingBottom: spacing.extraLarge },
+  hero: {
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderRadius: radius.large,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...elevation.card,
+  },
+  flagFrame: {
+    height: 190,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.skeleton,
+    padding: spacing.medium,
+  },
+  flag: { width: '100%', height: '100%' },
+  flagFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  nameBlock: { padding: spacing.medium },
+  regionPill: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  regionLabel: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  countryName: {
+    fontSize: 29,
+    lineHeight: 35,
+    fontWeight: '700',
+    marginTop: 10,
+  },
+  officialName: { fontSize: 14, lineHeight: 20, marginTop: 4 },
+  section: { marginTop: spacing.large },
+  sectionTitle: { fontSize: 19, fontWeight: '700', marginBottom: 10 },
+  sectionCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.medium,
+    paddingHorizontal: spacing.medium,
+  },
+  factRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 13,
+  },
+  factBorder: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  factIcon: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+  },
+  factCopy: { flex: 1, gap: 3 },
+  factValue: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
+  coatSection: { marginTop: spacing.large },
+  coatCard: {
+    minHeight: 150,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.medium,
+    padding: spacing.medium,
+  },
+  coatImage: { width: '100%', height: 130 },
+  sourceNote: { textAlign: 'center', marginTop: spacing.large },
+  state: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+    padding: spacing.large,
+  },
+  stateIcon: {
+    width: 62,
+    height: 62,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: colors.primarySoft,
+    marginBottom: spacing.medium,
+  },
+  stateTitle: { fontSize: 19, fontWeight: '700', textAlign: 'center' },
+  stateMessage: { textAlign: 'center', lineHeight: 21, marginTop: 8 },
+  retryButton: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.small,
+    backgroundColor: colors.primary,
+    borderRadius: radius.medium,
+    paddingHorizontal: spacing.medium,
+    marginTop: spacing.large,
+  },
+  retryText: { fontWeight: '700' },
+  pressed: { opacity: 0.82 },
+  refreshNotice: {
+    backgroundColor: '#FCE9E5',
+    borderRadius: radius.small,
+    padding: spacing.small,
+    marginBottom: spacing.medium,
+  },
+  refreshNoticeText: { fontSize: 13 },
+});
