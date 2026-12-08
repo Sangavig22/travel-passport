@@ -1,4 +1,10 @@
-import type { Country, CountryFlags, CountryName } from '../types/country';
+import type {
+  Country,
+  CountryCurrency,
+  CountryFlags,
+  CountryMaps,
+  CountryName,
+} from '../types/country';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -34,6 +40,57 @@ function parseStringArray(value: unknown): string[] | undefined {
   return values.length ? values : undefined;
 }
 
+function parseStringRecord(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) return undefined;
+  const entries = Object.entries(value).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string',
+  );
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+function parseCurrencies(
+  value: unknown,
+): Record<string, CountryCurrency> | undefined {
+  if (!isRecord(value)) return undefined;
+  const currencies = Object.entries(value).flatMap(([code, item]) => {
+    if (!isRecord(item)) return [];
+    return [
+      [
+        code,
+        {
+          name: optionalString(item.name),
+          symbol: optionalString(item.symbol),
+        },
+      ] as const,
+    ];
+  });
+  return currencies.length ? Object.fromEntries(currencies) : undefined;
+}
+
+function parseMaps(value: unknown): CountryMaps | undefined {
+  if (!isRecord(value)) return undefined;
+  const maps: CountryMaps = {
+    googleMaps: optionalString(value.googleMaps),
+    openStreetMaps: optionalString(value.openStreetMaps),
+  };
+  return maps.googleMaps || maps.openStreetMaps ? maps : undefined;
+}
+
+function parseDialingCode(value: unknown): Country['idd'] {
+  if (!isRecord(value)) return undefined;
+  const root = optionalString(value.root);
+  const suffixes = parseStringArray(value.suffixes);
+  return root || suffixes ? { root, suffixes } : undefined;
+}
+
+function parseNumberArray(value: unknown): number[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const values = value.filter(
+    (item): item is number => typeof item === 'number' && Number.isFinite(item),
+  );
+  return values.length ? values : undefined;
+}
+
 export function parseCountry(value: unknown): Country | null {
   if (!isRecord(value)) return null;
   const name = parseName(value.name);
@@ -64,6 +121,21 @@ export function parseCountry(value: unknown): Country | null {
     population,
     flags: parseFlags(value.flags),
     coatOfArms,
+    tld: parseStringArray(value.tld),
+    currencies: parseCurrencies(value.currencies),
+    languages: parseStringRecord(value.languages),
+    idd: parseDialingCode(value.idd),
+    timezones: parseStringArray(value.timezones),
+    continents: parseStringArray(value.continents),
+    area:
+      typeof value.area === 'number' &&
+      Number.isFinite(value.area) &&
+      value.area >= 0
+        ? value.area
+        : undefined,
+    borders: parseStringArray(value.borders),
+    latlng: parseNumberArray(value.latlng),
+    maps: parseMaps(value.maps),
   };
 }
 
