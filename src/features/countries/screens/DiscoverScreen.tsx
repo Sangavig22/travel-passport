@@ -20,6 +20,11 @@ import type { Country } from '../types/country';
 import type { CountryRegion } from '../types/region';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { filterCountries } from '../utils/filterCountries';
+import { useAppDispatch, useAppSelector } from '../../../app/hooks';
+import {
+  favouriteAdded,
+  favouriteRemoved,
+} from '../../favourites/state/favouritesSlice';
 import type {
   MainStackParamList,
   MainTabParamList,
@@ -236,6 +241,8 @@ function EmptyState({
 
 export function DiscoverScreen() {
   const navigation = useNavigation<DiscoverNavigation>();
+  const dispatch = useAppDispatch();
+  const favouriteCodes = useAppSelector(state => state.favourites.countryCodes);
   const { data, isLoading, isFetching, isError, refetch } =
     useGetCountriesQuery();
   const showLoading = isLoading || (isFetching && !data?.length);
@@ -261,10 +268,24 @@ export function DiscoverScreen() {
   );
 
   const renderCountry = useCallback(
-    ({ item }: { item: Country }) => (
-      <CountryCard country={item} onPress={() => openCountry(item)} />
-    ),
-    [openCountry],
+    ({ item }: { item: Country }) => {
+      const isFavourite = favouriteCodes.includes(item.cca3);
+      return (
+        <CountryCard
+          country={item}
+          onPress={() => openCountry(item)}
+          isFavourite={isFavourite}
+          onToggleFavourite={() =>
+            dispatch(
+              isFavourite
+                ? favouriteRemoved(item.cca3)
+                : favouriteAdded(item.cca3),
+            )
+          }
+        />
+      );
+    },
+    [dispatch, favouriteCodes, openCountry],
   );
 
   const listHeader = (

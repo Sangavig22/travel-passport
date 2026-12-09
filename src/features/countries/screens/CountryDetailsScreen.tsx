@@ -10,6 +10,7 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppIcon } from '../../../components/shared/AppIcon';
 import { AppText } from '../../../components/shared/AppText';
+import { useFavourite } from '../../favourites/hooks/useFavourite';
 import { useGetCountryByCodeQuery } from '../api/countriesApi';
 import type { Country } from '../types/country';
 import {
@@ -115,20 +116,53 @@ function CountryHero({ country }: { country: Country }) {
         )}
       </View>
       <View style={styles.nameBlock}>
-        <View style={styles.regionPill}>
-          <AppText style={styles.regionLabel}>
-            {getRegion(country.region)}
-          </AppText>
+        <View style={styles.countryHeading}>
+          <View style={styles.countryHeadingCopy}>
+            <View style={styles.regionPill}>
+              <AppText style={styles.regionLabel}>
+                {getRegion(country.region)}
+              </AppText>
+            </View>
+            <AppText style={styles.countryName}>{country.name.common}</AppText>
+            {!!country.name.official &&
+              country.name.official !== country.name.common && (
+                <AppText
+                  color={colors.textSecondary}
+                  style={styles.officialName}
+                >
+                  {country.name.official}
+                </AppText>
+              )}
+          </View>
+          <FavouriteAction countryCode={country.cca3} />
         </View>
-        <AppText style={styles.countryName}>{country.name.common}</AppText>
-        {!!country.name.official &&
-          country.name.official !== country.name.common && (
-            <AppText color={colors.textSecondary} style={styles.officialName}>
-              {country.name.official}
-            </AppText>
-          )}
       </View>
     </View>
+  );
+}
+
+function FavouriteAction({ countryCode }: { countryCode: string }) {
+  const { isFavourite, toggleFavourite } = useFavourite(countryCode);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${isFavourite ? 'Remove' : 'Add'} country ${
+        isFavourite ? 'from' : 'to'
+      } favourites`}
+      accessibilityState={{ selected: isFavourite }}
+      onPress={toggleFavourite}
+      style={({ pressed }) => [
+        styles.favouriteButton,
+        isFavourite && styles.favouriteSelected,
+        pressed && styles.pressed,
+      ]}
+    >
+      <AppIcon
+        name="heart"
+        color={isFavourite ? colors.secondary : colors.textSecondary}
+        size={22}
+      />
+    </Pressable>
   );
 }
 
@@ -323,6 +357,20 @@ const styles = StyleSheet.create({
   flag: { width: '100%', height: '100%' },
   flagFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   nameBlock: { padding: spacing.medium },
+  countryHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.small,
+  },
+  countryHeadingCopy: { flex: 1, minWidth: 0 },
+  favouriteButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+  },
+  favouriteSelected: { backgroundColor: colors.primarySoft },
   regionPill: {
     alignSelf: 'flex-start',
     borderRadius: radius.pill,
