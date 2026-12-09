@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { waitFor } from '@testing-library/react-native';
+import { store } from '../src/app/store';
 import {
   favouriteAdded,
   favouriteRemoved,
@@ -73,5 +75,16 @@ describe('favourites state', () => {
     if (hydrateFavourites.fulfilled.match(action)) {
       expect(action.payload).toEqual(['NOR']);
     }
+  });
+
+  test('persists a Redux favourite change through the store middleware', async () => {
+    store.dispatch(hydrateFavourites.fulfilled([], 'test', undefined));
+    store.dispatch(favouriteAdded('NOR'));
+
+    await waitFor(async () => {
+      expect(await AsyncStorage.getItem(favouritesStorageKey)).toBe(
+        JSON.stringify(['NOR']),
+      );
+    });
   });
 });
