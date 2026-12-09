@@ -4,6 +4,9 @@ import {
   render,
   renderHook,
 } from '@testing-library/react-native';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import type { ReactElement } from 'react';
 import { CountryCard } from '../src/features/countries/components/CountryCard';
 import {
   useGetCountriesQuery,
@@ -11,6 +14,7 @@ import {
 } from '../src/features/countries/api/countriesApi';
 import { DiscoverScreen } from '../src/features/countries/screens/DiscoverScreen';
 import { CountryDetailsScreen } from '../src/features/countries/screens/CountryDetailsScreen';
+import { FavouritesScreen } from '../src/features/favourites/screens/FavouritesScreen';
 import type { Country } from '../src/features/countries/types/country';
 import type { CountryRegion } from '../src/features/countries/types/region';
 import { useDebouncedValue } from '../src/features/countries/hooks/useDebouncedValue';
@@ -25,6 +29,9 @@ import {
   parseCountryDetails,
 } from '../src/features/countries/utils/countryParsing';
 import { filterCountries } from '../src/features/countries/utils/filterCountries';
+import favouritesReducer, {
+  hydrateFavourites,
+} from '../src/features/favourites/state/favouritesSlice';
 
 const mockNavigate = jest.fn();
 
@@ -282,7 +289,12 @@ describe('country discovery UI', () => {
   afterEach(() => jest.useRealTimers());
 
   function renderDiscoverScreen() {
-    const rendered = render(<DiscoverScreen />);
+    const store = createFavouritesStore();
+    const rendered = render(
+      <Provider store={store}>
+        <DiscoverScreen />
+      </Provider>,
+    );
     act(() => jest.advanceTimersByTime(100));
     return rendered;
   }
@@ -385,12 +397,12 @@ describe('country details screen', () => {
     };
 
     detailsQuery.mockReturnValue(queryResult({ isLoading: true }));
-    const loading = render(<CountryDetailsScreen {...props} />);
+    const loading = renderWithFavourites(<CountryDetailsScreen {...props} />);
     expect(loading.getByText('Gathering details…')).toBeTruthy();
 
     const refetch = jest.fn();
     detailsQuery.mockReturnValue(queryResult({ isError: true, refetch }));
-    const error = render(<CountryDetailsScreen {...props} />);
+    const error = renderWithFavourites(<CountryDetailsScreen {...props} />);
     fireEvent.press(
       error.getByRole('button', { name: 'Retry loading country details' }),
     );
@@ -413,7 +425,7 @@ describe('country details screen', () => {
     };
     detailsQuery.mockReturnValue(queryResult({ data: country }));
     const setOptions = jest.fn();
-    const { getByText } = render(
+    const { getByText } = renderWithFavourites(
       <CountryDetailsScreen
         route={{ params: { countryCode: 'NOR' } } as never}
         navigation={{ setOptions } as never}
@@ -429,3 +441,45 @@ describe('country details screen', () => {
     expect(getByText('FIN, SWE')).toBeTruthy();
   });
 });
+
+describe('favourites screen', () => {
+  test('shows the empty state and links back to Discover', () => {
+    const { getByText, getByRole } = renderWithFavourites(<FavouritesScreen />);
+    expect(getByText('Your passport is waiting!')).toBeTruthy();
+    fireEvent.press(getByRole('button', { name: 'Explore countries' }));
+    expect(mockNavigate).toHaveBeenCalledWith('Discover');
+    expect(query).toHaveBeenCalledWith(undefined, { skip: true });
+  });
+
+  test('looks up saved countries and allows opening and removing them', () => {
+    query.mockReturnValue(queryResult({ data: [norway] }));
+    const { getByText, getByRole } = renderWithFavourites(
+      <FavouritesScreen />,
+      ['NOR'],
+    );
+    expect(query).toHaveBeenCalledWith(undefined, { skip: false });
+    expect(getByText('1 country saved for the journeys ahead.')).toBeTruthy();
+    fireEvent.press(getByRole('button', { name: /View Norway/ }));
+    expect(mockNavigate).toHaveBeenCalledWith('CountryDetails', {
+      countryCode: 'NOR',
+    });
+    fireEvent.press(
+      getByRole('button', { name: 'Remove Norway from favourites' }),
+    );
+    expect(getByText('Your passport is waiting!')).toBeTruthy();
+  });
+});
+
+function createFavouritesStore(codes: string[] = []) {
+  const testStore = configureStore({
+    reducer: { favourites: favouritesReducer },
+  });
+  testStore.dispatch(hydrateFavourites.fulfilled(codes, 'test', undefined));
+  return testStore;
+}
+
+function renderWithFavourites(node: ReactElement, codes: string[] = []) {
+  return render(
+    <Provider store={createFavouritesStore(codes)}>{node}</Provider>,
+  );
+}

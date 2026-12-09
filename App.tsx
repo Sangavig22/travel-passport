@@ -4,11 +4,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { store } from './src/app/store';
 import { restoreSession } from './src/features/auth/state/authSlice';
+import { hydrateFavourites } from './src/features/favourites/state/favouritesSlice';
 import { useEffect } from 'react';
 
 function AppContent() {
   useEffect(() => {
     store.dispatch(restoreSession()).then(() => undefined);
+    store.dispatch(hydrateFavourites()).then(() => undefined);
   }, []);
   return (
     <NavigationContainer>

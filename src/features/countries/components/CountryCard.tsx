@@ -10,70 +10,109 @@ import {
 } from '../utils/countryFormatting';
 import type { Country } from '../types/country';
 
-type Props = { country: Country; onPress: () => void };
+type Props = {
+  country: Country;
+  onPress: () => void;
+  isFavourite?: boolean;
+  onToggleFavourite?: () => void;
+};
 
-function CountryCardComponent({ country, onPress }: Props) {
+function CountryCardComponent({
+  country,
+  onPress,
+  isFavourite = false,
+  onToggleFavourite,
+}: Props) {
   const [imageFailed, setImageFailed] = useState(false);
   const flagUrl = country.flags.png;
   const showFlag = !!flagUrl && !imageFailed;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`View ${country.name.common}, ${getCapital(
-        country.capital,
-      )}, ${getRegion(country.region)}, population ${formatPopulation(
-        country.population,
-      )}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-    >
-      <View style={styles.flagFrame}>
-        {showFlag ? (
-          <Image
-            source={{ uri: flagUrl }}
-            resizeMode="contain"
-            accessibilityLabel={
-              country.flags.alt || `Flag of ${country.name.common}`
-            }
-            onError={() => setImageFailed(true)}
-            style={styles.flag}
-          />
-        ) : (
-          <View style={styles.flagFallback}>
-            <AppIcon name="globe" color={colors.primary} size={26} />
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`View ${country.name.common}, ${getCapital(
+          country.capital,
+        )}, ${getRegion(country.region)}, population ${formatPopulation(
+          country.population,
+        )}`}
+        onPress={onPress}
+        style={({ pressed }) => [styles.cardContent, pressed && styles.pressed]}
+      >
+        <View style={styles.flagFrame}>
+          {showFlag ? (
+            <Image
+              source={{ uri: flagUrl }}
+              resizeMode="contain"
+              accessibilityLabel={
+                country.flags.alt || `Flag of ${country.name.common}`
+              }
+              onError={() => setImageFailed(true)}
+              style={styles.flag}
+            />
+          ) : (
+            <View style={styles.flagFallback}>
+              <AppIcon name="globe" color={colors.primary} size={26} />
+            </View>
+          )}
+        </View>
+        <View style={styles.details}>
+          <AppText numberOfLines={1} style={styles.countryName}>
+            {country.name.common}
+          </AppText>
+          <View style={styles.metaRow}>
+            <AppIcon name="map-pin" color={colors.secondary} size={14} />
+            <AppText
+              numberOfLines={1}
+              color={colors.textSecondary}
+              style={styles.metaText}
+            >
+              {getCapital(country.capital)}
+            </AppText>
           </View>
+          <View style={styles.tagRow}>
+            <AppText numberOfLines={1} style={styles.regionTag}>
+              {getRegion(country.region)}
+            </AppText>
+            <AppText
+              numberOfLines={1}
+              color={colors.textSecondary}
+              style={styles.population}
+            >
+              {formatPopulation(country.population)}
+            </AppText>
+          </View>
+        </View>
+        {!onToggleFavourite && (
+          <AppIcon
+            name="chevron-right"
+            color={colors.textSecondary}
+            size={19}
+          />
         )}
-      </View>
-      <View style={styles.details}>
-        <AppText numberOfLines={1} style={styles.countryName}>
-          {country.name.common}
-        </AppText>
-        <View style={styles.metaRow}>
-          <AppIcon name="map-pin" color={colors.secondary} size={14} />
-          <AppText
-            numberOfLines={1}
-            color={colors.textSecondary}
-            style={styles.metaText}
-          >
-            {getCapital(country.capital)}
-          </AppText>
-        </View>
-        <View style={styles.tagRow}>
-          <AppText numberOfLines={1} style={styles.regionTag}>
-            {getRegion(country.region)}
-          </AppText>
-          <AppText
-            numberOfLines={1}
-            color={colors.textSecondary}
-            style={styles.population}
-          >
-            {formatPopulation(country.population)}
-          </AppText>
-        </View>
-      </View>
-      <AppIcon name="chevron-right" color={colors.textSecondary} size={19} />
-    </Pressable>
+      </Pressable>
+      {onToggleFavourite && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${isFavourite ? 'Remove' : 'Add'} ${
+            country.name.common
+          } ${isFavourite ? 'from' : 'to'} favourites`}
+          accessibilityState={{ selected: isFavourite }}
+          onPress={onToggleFavourite}
+          style={({ pressed }) => [
+            styles.favouriteButton,
+            isFavourite && styles.favouriteSelected,
+            pressed && styles.pressed,
+          ]}
+        >
+          <AppIcon
+            name="heart"
+            color={isFavourite ? colors.secondary : colors.textSecondary}
+            size={20}
+          />
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -87,11 +126,29 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.medium,
     padding: spacing.small,
-    gap: spacing.medium,
     borderWidth: 1,
     borderColor: colors.border,
     ...elevation.card,
   },
+  cardContent: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 110,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.medium,
+    padding: spacing.small,
+    borderRadius: radius.medium,
+  },
+  favouriteButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    marginRight: spacing.small,
+  },
+  favouriteSelected: { backgroundColor: colors.primarySoft },
   pressed: { opacity: 0.86, transform: [{ scale: 0.99 }] },
   flagFrame: {
     width: 104,
