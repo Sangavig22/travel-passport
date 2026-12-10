@@ -319,6 +319,29 @@ describe('country discovery UI', () => {
     expect(queryByText('No places to show just yet')).toBeNull();
   });
 
+  test('toggles a Discover favourite without opening country details', () => {
+    query.mockReturnValue(queryResult({ data: [norway] }));
+    const testStore = createFavouritesStore();
+    const rendered = render(
+      <Provider store={testStore}>
+        <DiscoverScreen />
+      </Provider>,
+    );
+    act(() => jest.advanceTimersByTime(100));
+
+    fireEvent.press(
+      rendered.getByRole('button', { name: 'Add Norway to favourites' }),
+    );
+    expect(testStore.getState().favourites.countryCodes).toEqual(['NOR']);
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    fireEvent.press(
+      rendered.getByRole('button', { name: 'Remove Norway from favourites' }),
+    );
+    expect(testStore.getState().favourites.countryCodes).toEqual([]);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('shows an empty state when the successful response has no countries', () => {
     query.mockReturnValue(queryResult({ data: [] }));
     const { getByText, getByRole } = renderDiscoverScreen();

@@ -2,16 +2,27 @@ import {
   loginSchema,
   registerSchema,
 } from '../src/features/auth/schemas/authSchemas';
+import { configureStore } from '@reduxjs/toolkit';
+import * as Keychain from 'react-native-keychain';
+import * as authApi from '../src/features/auth/api/authApi';
 import reducer, {
   restoreSession,
+  signIn,
   signOut,
 } from '../src/features/auth/state/authSlice';
+
+jest.mock('../src/features/auth/api/authApi', () => ({
+  login: jest.fn(),
+  getCurrentUser: jest.fn(),
+}));
 
 jest.mock('react-native-keychain', () => ({
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
   resetGenericPassword: jest.fn(),
 }));
+
+beforeEach(() => jest.clearAllMocks());
 
 describe('authentication validation', () => {
   test('login requires a username and password', () => {
@@ -68,5 +79,71 @@ describe('authentication validation', () => {
     );
     expect(state.isAuthenticated).toBe(false);
     expect(state.user).toBeNull();
+  });
+
+  test('sign in saves the access token securely and populates the user state', async () => {
+    jest.mocked(authApi.login).mockResolvedValue({
+      id: 1,
+      username: 'emilys',
+      email: 'emily@example.com',
+      firstName: 'Emily',
+      lastName: 'Johnson',
+      accessToken: 'access-token',
+    });
+    const store = configureStore({ reducer: { auth: reducer } });
+
+    const result = await store.dispatch(
+      signIn({ username: 'emilys', password: 'password' }),
+    );
+
+    expect(signIn.fulfilled.match(result)).toBe(true);
+    expect(Keychain.setGenericPassword).toHaveBeenCalledWith(
+      'session',
+      'access-token',
+      { service: 'travel-passport.session' },
+    );
+    expect(store.getState().auth).toMatchObject({
+      isAuthenticated: true,
+      user: { username: 'emilys', firstName: 'Emily' },
+    });
+  });
+
+  test('session restoration reads the token from Keychain and loads the profile', async () => {
+    jest.mocked(Keychain.getGenericPassword).mockResolvedValue({
+      username: 'session',
+      password: 'access-token',
+      service: 'travel-passport.session',
+    } as never);
+    jest.mocked(authApi.getCurrentUser).mockResolvedValue({
+      id: 1,
+      username: 'emilys',
+      email: 'emily@example.com',
+      firstName: 'Emily',
+      lastName: 'Johnson',
+    });
+    const store = configureStore({ reducer: { auth: reducer } });
+
+    await store.dispatch(restoreSession());
+
+    expect(authApi.getCurrentUser).toHaveBeenCalledWith('access-token');
+    expect(store.getState().auth).toMatchObject({
+      isInitializing: false,
+      isAuthenticated: true,
+      user: { firstName: 'Emily' },
+    });
+  });
+
+  test('secure storage failure is returned as a sign-out error', async () => {
+    jest
+      .mocked(Keychain.resetGenericPassword)
+      .mockRejectedValue(new Error('Keychain unavailable'));
+    const store = configureStore({ reducer: { auth: reducer } });
+
+    const result = await store.dispatch(signOut());
+
+    expect(signOut.rejected.match(result)).toBe(true);
+    expect(store.getState().auth.error).toBe(
+      'Could not clear secure session. Please try again.',
+    );
   });
 });
