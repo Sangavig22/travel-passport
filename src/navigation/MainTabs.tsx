@@ -33,7 +33,7 @@ function HeaderActions() {
 
   return (
     <Pressable
-      onPress={() => void handleSignOut()}
+      onPress={handleSignOut}
       accessibilityRole="button"
       style={styles.signOut}
     >
