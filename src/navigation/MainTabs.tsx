@@ -6,7 +6,7 @@ import { AppIcon } from '../components/shared/AppIcon';
 import { colors, spacing } from '../theme/tokens';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import { signOut } from '../features/auth/state/authSlice';
-import { Pressable, StyleSheet } from 'react-native';
+import { Alert, Pressable, StyleSheet } from 'react-native';
 import { AppText } from '../components/shared/AppText';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -21,9 +21,19 @@ function FavouritesTabIcon({ color, size }: { color: string; size: number }) {
 
 function HeaderActions() {
   const dispatch = useAppDispatch();
+  const handleSignOut = async () => {
+    const result = await dispatch(signOut());
+    if (signOut.rejected.match(result)) {
+      Alert.alert(
+        'Could not sign out',
+        result.payload ?? 'Your secure session could not be cleared.',
+      );
+    }
+  };
+
   return (
     <Pressable
-      onPress={() => dispatch(signOut()).then(() => undefined)}
+      onPress={() => void handleSignOut()}
       accessibilityRole="button"
       style={styles.signOut}
     >
