@@ -1,18 +1,76 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import { parseCountries, parseCountryDetails } from '../utils/countryParsing';
+import {
+  parseCountryPage,
+  parseV5CountryDetails,
+} from '../utils/countryParsing';
 import type { Country } from '../types/country';
+import { restCountriesApiKey } from './runtimeConfig';
 
-const listFields =
-  'name,cca2,cca3,capital,region,subregion,population,flags,coatOfArms';
+const pageSize = 100;
+const baseUrl = 'https://api.restcountries.com/countries/v5/';
+
+function authenticationError() {
+  return {
+    status: 'CUSTOM_ERROR' as const,
+    error:
+      'REST Countries API key is missing. Configure it in the local .env file.',
+  };
+}
+
+const baseQuery = fetchBaseQuery({
+  baseUrl,
+  prepareHeaders: headers => {
+    if (restCountriesApiKey)
+      headers.set('Authorization', `Bearer ${restCountriesApiKey}`);
+    return headers;
+  },
+});
 
 export const countriesApi = createApi({
   reducerPath: 'countriesApi',
-  baseQuery: fetchBaseQuery({ baseUrl: 'https://restcountries.com/v3.1/' }),
+  baseQuery,
   tagTypes: ['Country'],
   endpoints: builder => ({
     getCountries: builder.query<Country[], void>({
-      query: () => `all?fields=${listFields}`,
-      transformResponse: (response: unknown) => parseCountries(response),
+      async queryFn(_arg, _api, _extraOptions, fetchWithBQ) {
+        if (!restCountriesApiKey) return { error: authenticationError() };
+
+        const countries: Country[] = [];
+        let offset = 0;
+
+        while (true) {
+          const result = await fetchWithBQ(
+            `?limit=${pageSize}&offset=${offset}`,
+          );
+          if (result.error) return { error: result.error };
+
+          try {
+            const page = parseCountryPage(result.data);
+            countries.push(...page.countries);
+            offset += page.count;
+            if (!page.more) return { data: countries };
+            if (page.count === 0 || offset >= page.total) {
+              return {
+                error: {
+                  status: 'CUSTOM_ERROR',
+                  error:
+                    'Country service returned inconsistent pagination data.',
+                },
+              };
+            }
+          } catch (error) {
+            return {
+              error: {
+                status: 'CUSTOM_ERROR',
+                error:
+                  error instanceof Error
+                    ? error.message
+                    : 'Country service returned invalid country data.',
+              },
+            };
+          }
+        }
+      },
       providesTags: result =>
         result
           ? [
@@ -26,8 +84,28 @@ export const countriesApi = createApi({
       keepUnusedDataFor: 300,
     }),
     getCountryByCode: builder.query<Country, string>({
-      query: code => `alpha/${encodeURIComponent(code)}`,
-      transformResponse: (response: unknown) => parseCountryDetails(response),
+      queryFn: async (code, _api, _extraOptions, fetchWithBQ) => {
+        if (!restCountriesApiKey) return { error: authenticationError() };
+        const normalizedCode = code.trim();
+        const property = normalizedCode.length === 2 ? 'alpha_2' : 'alpha_3';
+        const response = await fetchWithBQ(
+          `codes.${property}/${encodeURIComponent(normalizedCode)}`,
+        );
+        if (response.error) return { error: response.error };
+        try {
+          return { data: parseV5CountryDetails(response.data) };
+        } catch (error) {
+          return {
+            error: {
+              status: 'CUSTOM_ERROR',
+              error:
+                error instanceof Error
+                  ? error.message
+                  : 'Country service returned invalid country data.',
+            },
+          };
+        }
+      },
       providesTags: (_result, _error, code) => [{ type: 'Country', id: code }],
       keepUnusedDataFor: 300,
     }),
