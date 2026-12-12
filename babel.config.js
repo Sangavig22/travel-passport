@@ -42,5 +42,8 @@ function inlineCountriesApiKey() {
 
 module.exports = {
   presets: ['module:@react-native/babel-preset'],
-  plugins: [inlineCountriesApiKey],
+  plugins: [
+    '@babel/plugin-transform-export-namespace-from',
+    inlineCountriesApiKey,
+  ],
 };
