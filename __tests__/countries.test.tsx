@@ -324,7 +324,9 @@ describe('country discovery UI', () => {
   });
 
   test('toggles a Discover favourite without opening country details', () => {
-    query.mockReturnValue(queryResult({ data: [norway] }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: [norway], total: 1 } }),
+    );
     const testStore = createFavouritesStore();
     const rendered = render(
       <Provider store={testStore}>
@@ -347,7 +349,7 @@ describe('country discovery UI', () => {
   });
 
   test('shows an empty state when the successful response has no countries', () => {
-    query.mockReturnValue(queryResult({ data: [] }));
+    query.mockReturnValue(queryResult({ data: { countries: [], total: 0 } }));
     const { getByText, getByRole } = renderDiscoverScreen();
     expect(getByText('No places to show just yet')).toBeTruthy();
     expect(
@@ -364,7 +366,9 @@ describe('country discovery UI', () => {
     );
     expect(refetch).toHaveBeenCalledTimes(1);
 
-    query.mockReturnValue(queryResult({ data: [norway] }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: [norway], total: 1 } }),
+    );
     const successScreen = renderDiscoverScreen();
     expect(successScreen.getByText('1 country to get to know')).toBeTruthy();
     fireEvent.press(successScreen.getByRole('button', { name: /View Norway/ }));
@@ -374,7 +378,9 @@ describe('country discovery UI', () => {
   });
 
   test('search clear and Clear filters reset the input and selected region', () => {
-    query.mockReturnValue(queryResult({ data: discoveryCountries }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: discoveryCountries, total: 8 } }),
+    );
     const { getByLabelText, getByRole, getByText, getAllByRole } =
       renderDiscoverScreen();
     const search = getByLabelText('Search country names');
@@ -395,7 +401,9 @@ describe('country discovery UI', () => {
   });
 
   test('applies search and region together, then clears both filters', () => {
-    query.mockReturnValue(queryResult({ data: discoveryCountries }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: discoveryCountries, total: 8 } }),
+    );
     const { getByLabelText, getByRole, getByText, queryByText, getAllByRole } =
       renderDiscoverScreen();
     fireEvent.changeText(getByLabelText('Search country names'), 'Sri Lanka');
@@ -471,7 +479,9 @@ describe('country details screen', () => {
 
 describe('my travel passport screen', () => {
   test('shows separate visited and favourite counts and catalogue progress', () => {
-    query.mockReturnValue(queryResult({ data: discoveryCountries }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: discoveryCountries, total: 254 } }),
+    );
     const { getByText, getByRole } = renderWithFavourites(
       <PassportScreen />,
       ['FRA'],
@@ -480,8 +490,8 @@ describe('my travel passport screen', () => {
 
     expect(getByText('Countries visited')).toBeTruthy();
     expect(getByText('Saved favourites')).toBeTruthy();
-    expect(getByText('1 of 8 countries')).toBeTruthy();
-    expect(getByText('12.5%')).toBeTruthy();
+    expect(getByText('1 of 254 countries')).toBeTruthy();
+    expect(getByText('0.4%')).toBeTruthy();
     fireEvent.press(getByRole('button', { name: 'Explore countries' }));
     expect(mockNavigate).toHaveBeenCalledWith('Discover');
   });
@@ -514,7 +524,9 @@ describe('favourites screen', () => {
   });
 
   test('looks up saved countries and allows opening and removing them', () => {
-    query.mockReturnValue(queryResult({ data: [norway] }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: [norway], total: 1 } }),
+    );
     const { getByText, getByRole } = renderWithFavourites(
       <FavouritesScreen />,
       ['NOR'],

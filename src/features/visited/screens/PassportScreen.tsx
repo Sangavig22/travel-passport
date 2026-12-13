@@ -43,8 +43,13 @@ export function PassportScreen() {
   const favouritesCount = useAppSelector(
     state => state.favourites.countryCodes.length,
   );
-  const { data, isLoading, isError, refetch } = useGetCountriesQuery();
-  const totalCountries = data?.length ?? 0;
+  const {
+    data: catalogue,
+    isLoading,
+    isError,
+    refetch,
+  } = useGetCountriesQuery();
+  const totalCountries = catalogue?.total ?? 0;
   const visitedCount = visited.countryCodes.length;
   const percentage = totalCountries
     ? Math.min(100, Number(((visitedCount / totalCountries) * 100).toFixed(1)))
@@ -111,7 +116,7 @@ export function PassportScreen() {
             style={styles.loader}
           />
         )}
-        {isError && !data && (
+        {isError && !catalogue && (
           <View style={styles.errorRow}>
             <AppText color={colors.error} style={styles.errorText}>
               Could not load the country total.

@@ -180,10 +180,16 @@ export function FavouritesScreen() {
   const { countryCodes, isHydrated, persistenceError } = useAppSelector(
     state => state.favourites,
   );
-  const { data, isLoading, isFetching, isError, refetch } =
-    useGetCountriesQuery(undefined, {
-      skip: !isHydrated || countryCodes.length === 0,
-    });
+  const {
+    data: catalogue,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useGetCountriesQuery(undefined, {
+    skip: !isHydrated || countryCodes.length === 0,
+  });
+  const data = catalogue?.countries;
 
   const countryIndex = useMemo(
     () => new Map((data ?? []).map(country => [country.cca3, country])),

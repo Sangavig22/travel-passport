@@ -243,8 +243,14 @@ export function DiscoverScreen() {
   const navigation = useNavigation<DiscoverNavigation>();
   const dispatch = useAppDispatch();
   const favouriteCodes = useAppSelector(state => state.favourites.countryCodes);
-  const { data, isLoading, isFetching, isError, refetch } =
-    useGetCountriesQuery();
+  const {
+    data: catalogue,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useGetCountriesQuery();
+  const data = catalogue?.countries;
   const showLoading = isLoading || (isFetching && !data?.length);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRegion, setSelectedRegion] = useState<CountryRegion>('All');

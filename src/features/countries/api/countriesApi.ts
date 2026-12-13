@@ -3,7 +3,7 @@ import {
   parseCountryPage,
   parseV5CountryDetails,
 } from '../utils/countryParsing';
-import type { Country } from '../types/country';
+import type { Country, CountryCatalogue } from '../types/country';
 import { restCountriesApiKey } from './runtimeConfig';
 
 const pageSize = 100;
@@ -31,12 +31,13 @@ export const countriesApi = createApi({
   baseQuery,
   tagTypes: ['Country'],
   endpoints: builder => ({
-    getCountries: builder.query<Country[], void>({
+    getCountries: builder.query<CountryCatalogue, void>({
       async queryFn(_arg, _api, _extraOptions, fetchWithBQ) {
         if (!restCountriesApiKey) return { error: authenticationError() };
 
         const countries: Country[] = [];
         let offset = 0;
+        let total = 0;
 
         while (true) {
           const result = await fetchWithBQ(
@@ -47,8 +48,9 @@ export const countriesApi = createApi({
           try {
             const page = parseCountryPage(result.data);
             countries.push(...page.countries);
+            total = page.total;
             offset += page.count;
-            if (!page.more) return { data: countries };
+            if (!page.more) return { data: { countries, total } };
             if (page.count === 0 || offset >= page.total) {
               return {
                 error: {
@@ -75,7 +77,7 @@ export const countriesApi = createApi({
         result
           ? [
               { type: 'Country', id: 'LIST' },
-              ...result.map(country => ({
+              ...result.countries.map(country => ({
                 type: 'Country' as const,
                 id: country.cca3,
               })),

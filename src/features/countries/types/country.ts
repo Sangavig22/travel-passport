@@ -34,3 +34,8 @@ export type Country = {
   latlng?: number[];
   maps?: CountryMaps;
 };
+
+export type CountryCatalogue = {
+  countries: Country[];
+  total: number;
+};

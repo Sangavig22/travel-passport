@@ -159,7 +159,11 @@ describe('REST Countries v5 API adapter', () => {
       store.dispatch(countriesApi.endpoints.getCountries.initiate()),
     ).unwrap();
 
-    expect(countries.map(country => country.cca3)).toEqual(['NOR', 'SWE']);
+    expect(countries.countries.map(country => country.cca3)).toEqual([
+      'NOR',
+      'SWE',
+    ]);
+    expect(countries.total).toBe(2);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const firstRequest = requestFromFetchCall(fetchMock.mock.calls[0]);
     const secondRequest = requestFromFetchCall(fetchMock.mock.calls[1]);
