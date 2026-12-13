@@ -1,4 +1,4 @@
-﻿# TravelPassport
+# TravelPassport
 
 **TravelPassport — Discover the world. Collect experiences.**
 
@@ -13,6 +13,15 @@ A React Native country discovery app with secure demo authentication, search and
 - Country attractions and culture notes for Japan only; each curated item links to its source. Other countries show an explicit unavailable message.
 - Country essentials and a per-country preparation checklist saved on-device.
 - Private, per-country travel journal entries with date and personal rating, saved on-device.
+
+## Application architecture and decisions
+
+- The project uses feature folders under `src/features` so auth, countries, favourites, visited tracking, and travel tools keep their own screens, state, services, and types.
+- Redux Toolkit owns app state. RTK Query handles the REST Countries v5 catalogue and country-by-code requests, caching responses for reuse by Discover, Details, Favourites, and My Passport.
+- The countries API adapter handles the v5 response shape and pagination, then maps responses to the shared `Country` model. Navigation passes an ISO country code to Country Details and the travel screens; each screen retrieves its own country data.
+- React Hook Form manages login and registration forms, with Zod schemas for input validation. Authentication uses DummyJSON demo users. DummyJSON registration is simulated and does not create a permanent account.
+- The app stores the access token with `react-native-keychain`. It restores a session by validating the stored token with DummyJSON and clears it on logout. Favourites, visited codes, checklist progress, and private journal entries use separate AsyncStorage data.
+- Screens share design tokens and Feather icons. The existing bottom tabs are Discover, Favourites, and My Passport; country-specific tools are reached from Country Details through the typed stack navigator.
 
 ## Setup
 
