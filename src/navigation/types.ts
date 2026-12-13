@@ -9,6 +9,10 @@ export type MainTabParamList = {
 export type MainStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   CountryDetails: { countryCode: string };
+  Attractions: { countryCode: string };
+  Culture: { countryCode: string };
+  TravelGuide: { countryCode: string };
+  TravelJournal: { countryCode: string };
 };
 export type RootStackParamList = {
   Authentication: NavigatorScreenParams<AuthStackParamList> | undefined;

@@ -63,6 +63,40 @@ function listText(values?: string[]): string {
   return values?.length ? values.join(', ') : 'Not available';
 }
 
+function TravelLink({
+  title,
+  description,
+  icon,
+  onPress,
+}: {
+  title: string;
+  description: string;
+  icon: CountryIconName;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.travelLink, pressed && styles.pressed]}
+    >
+      <View style={styles.factIcon}>
+        <AppIcon name={icon} color={colors.primary} size={18} />
+      </View>
+      <View style={styles.travelLinkCopy}>
+        <AppText style={styles.travelLinkTitle}>{title}</AppText>
+        <AppText
+          color={colors.textSecondary}
+          style={styles.travelLinkDescription}
+        >
+          {description}
+        </AppText>
+      </View>
+      <AppIcon name="chevron-right" color={colors.textSecondary} size={19} />
+    </Pressable>
+  );
+}
+
 function DetailSection({
   title,
   rows,
@@ -342,6 +376,41 @@ export function CountryDetailsScreen({ route, navigation }: Props) {
           { label: 'ISO alpha-3', value: country.cca3, icon: 'hash' },
         ]}
       />
+      <View style={styles.discoverSection}>
+        <AppText style={styles.sectionTitle}>Discover more</AppText>
+        <TravelLink
+          title="Explore attractions"
+          description="Places and landmarks"
+          icon="map"
+          onPress={() =>
+            navigation.navigate('Attractions', { countryCode: country.cca3 })
+          }
+        />
+        <TravelLink
+          title="Discover culture"
+          description="Food, festivals and heritage"
+          icon="coffee"
+          onPress={() =>
+            navigation.navigate('Culture', { countryCode: country.cca3 })
+          }
+        />
+        <TravelLink
+          title="Travel guide"
+          description="Country essentials and checklist"
+          icon="briefcase"
+          onPress={() =>
+            navigation.navigate('TravelGuide', { countryCode: country.cca3 })
+          }
+        />
+        <TravelLink
+          title="My travel journal"
+          description="Save a private trip memory"
+          icon="book-open"
+          onPress={() =>
+            navigation.navigate('TravelJournal', { countryCode: country.cca3 })
+          }
+        />
+      </View>
       {country.coatOfArms?.png && (
         <View style={styles.coatSection}>
           <AppText style={styles.sectionTitle}>Coat of arms</AppText>
@@ -433,6 +502,22 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   officialName: { fontSize: 14, lineHeight: 20, marginTop: 4 },
+  discoverSection: { marginTop: spacing.large },
+  travelLink: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.small,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.medium,
+    padding: spacing.small,
+    marginBottom: spacing.small,
+  },
+  travelLinkCopy: { flex: 1 },
+  travelLinkTitle: { fontSize: 15, fontWeight: '700' },
+  travelLinkDescription: { fontSize: 12, marginTop: 3 },
   section: { marginTop: spacing.large },
   sectionTitle: { fontSize: 19, fontWeight: '700', marginBottom: 10 },
   sectionCard: {

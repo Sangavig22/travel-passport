@@ -15,7 +15,13 @@ export function RootNavigator() {
     state => state.favourites.isHydrated,
   );
   const visitedHydrated = useAppSelector(state => state.visited.isHydrated);
-  if (isInitializing || !favouritesHydrated || !visitedHydrated)
+  const travelHydrated = useAppSelector(state => state.travel.isHydrated);
+  if (
+    isInitializing ||
+    !favouritesHydrated ||
+    !visitedHydrated ||
+    !travelHydrated
+  )
     return <LoadingIndicator />;
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>

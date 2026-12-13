@@ -6,6 +6,7 @@ import { store } from './src/app/store';
 import { restoreSession } from './src/features/auth/state/authSlice';
 import { hydrateFavourites } from './src/features/favourites/state/favouritesSlice';
 import { hydrateVisitedCountries } from './src/features/visited/state/visitedSlice';
+import { hydrateTravelData } from './src/features/travel/state/travelSlice';
 import { useEffect } from 'react';
 
 function AppContent() {
@@ -13,6 +14,7 @@ function AppContent() {
     store.dispatch(restoreSession()).then(() => undefined);
     store.dispatch(hydrateFavourites()).then(() => undefined);
     store.dispatch(hydrateVisitedCountries()).then(() => undefined);
+    store.dispatch(hydrateTravelData()).then(() => undefined);
   }, []);
   return (
     <NavigationContainer>

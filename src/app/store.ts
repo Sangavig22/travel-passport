@@ -20,11 +20,20 @@ import visitedReducer, {
   visitedCountriesPersistenceFailed,
 } from '../features/visited/state/visitedSlice';
 import { saveVisitedCountries } from '../features/visited/services/visitedStorage';
+import travelReducer, {
+  checklistTaskToggled,
+  journalEntrySaved,
+  journalEntryDeleted,
+  travelDataPersisted,
+  travelDataPersistenceFailed,
+} from '../features/travel/state/travelSlice';
+import { saveTravelData } from '../features/travel/services/travelStorage';
 
 const rootReducer = combineReducers({
   auth: authReducer,
   favourites: favouritesReducer,
   visited: visitedReducer,
+  travel: travelReducer,
   [countriesApi.reducerPath]: countriesApi.reducer,
 });
 
@@ -73,6 +82,27 @@ visitedPersistence.startListening({
   },
 });
 
+const travelPersistence = createListenerMiddleware<RootState>();
+travelPersistence.startListening({
+  matcher: isAnyOf(
+    checklistTaskToggled,
+    journalEntrySaved,
+    journalEntryDeleted,
+  ),
+  effect: async (_action, listenerApi) => {
+    const { travel } = listenerApi.getState();
+    if (!travel.isHydrated) return;
+    try {
+      await saveTravelData({
+        completedTasks: travel.completedTasks,
+        journalEntries: travel.journalEntries,
+      });
+      listenerApi.dispatch(travelDataPersisted());
+    } catch {
+      listenerApi.dispatch(travelDataPersistenceFailed());
+    }
+  },
+});
 export const store = configureStore({
   reducer: rootReducer,
   middleware: getDefaultMiddleware =>
@@ -80,6 +110,7 @@ export const store = configureStore({
       countriesApi.middleware,
       favouritesPersistence.middleware,
       visitedPersistence.middleware,
+      travelPersistence.middleware,
     ),
 });
 export type AppDispatch = typeof store.dispatch;
