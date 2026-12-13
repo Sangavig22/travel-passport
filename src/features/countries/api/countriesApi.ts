@@ -7,7 +7,7 @@ import type { Country } from '../types/country';
 import { restCountriesApiKey } from './runtimeConfig';
 
 const pageSize = 100;
-const baseUrl = 'https://api.restcountries.com/countries/v5/';
+const baseUrl = 'https://api.restcountries.com/countries/v5';
 
 function authenticationError() {
   return {
