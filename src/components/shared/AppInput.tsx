@@ -1,9 +1,18 @@
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
-import { colors, radius, sizes, spacing } from '../../theme/tokens';
+import {
+  colors,
+  radius,
+  sizes,
+  spacing,
+  createThemedStyles,
+  baseColors,
+} from '../../theme/tokens';
+import { useTheme } from '../../theme/ThemeProvider';
 
 export type AppInputProps = TextInputProps;
 
 export function AppInput(props: AppInputProps) {
+  useTheme();
   return (
     <TextInput
       placeholderTextColor={colors.textSecondary}
@@ -13,15 +22,17 @@ export function AppInput(props: AppInputProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  input: {
-    minHeight: sizes.inputHeight,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.medium,
-    backgroundColor: colors.surface,
-    color: colors.textPrimary,
-    paddingHorizontal: spacing.medium,
-    fontSize: 16,
-  },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    input: {
+      minHeight: sizes.inputHeight,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      borderRadius: radius.medium,
+      backgroundColor: baseColors.surface,
+      color: baseColors.textPrimary,
+      paddingHorizontal: spacing.medium,
+      fontSize: 16,
+    },
+  }),
+);

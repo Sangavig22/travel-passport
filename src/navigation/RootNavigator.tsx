@@ -4,10 +4,12 @@ import { LoadingIndicator } from '../components/shared/LoadingIndicator';
 import type { RootStackParamList } from './types';
 import { AuthNavigator } from './AuthNavigator';
 import { MainNavigator } from './MainNavigator';
+import { useTheme } from '../theme/ThemeProvider';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
+  useTheme();
   const { isInitializing, isAuthenticated } = useAppSelector(
     state => state.auth,
   );

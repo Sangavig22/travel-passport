@@ -19,6 +19,9 @@ export type CountryTravelContent = {
   culture: WikimediaCard[];
 };
 
+export const WIKIMEDIA_USER_AGENT =
+  'TravelPassport/1.0 (https://github.com/Sangavig22/travel-passport)';
+
 type CountryContentArgs = { countryCode: string; countryName: string };
 type SearchPage = {
   id?: unknown;
@@ -39,10 +42,8 @@ type CommonsPage = {
 const searchBaseQuery = fetchBaseQuery({
   baseUrl: 'https://en.wikipedia.org/w/rest.php/v1/',
   prepareHeaders: headers => {
-    headers.set(
-      'Api-User-Agent',
-      'TravelPassport/1.0 (React Native student travel discovery)',
-    );
+    headers.set('User-Agent', WIKIMEDIA_USER_AGENT);
+    headers.set('Api-User-Agent', WIKIMEDIA_USER_AGENT);
     return headers;
   },
 });
@@ -103,6 +104,12 @@ export function parseRelevantSearchResults(
     );
 }
 
+export function isBroadAttractionList(page: SearchPage): boolean {
+  return /^(?:tourism in .+|lists? of .+|tourist attractions?)$/i.test(
+    cleanText(page.title),
+  );
+}
+
 function imageFileTitle(url: string): string | undefined {
   try {
     const path = new URL(url, 'https://upload.wikimedia.org').pathname;
@@ -128,6 +135,26 @@ function metadataString(
   return text || undefined;
 }
 
+export function normalizeWikimediaImageUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  try {
+    const normalizedValue = value.replace(
+      /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\//i,
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/',
+    );
+    const url = new URL(normalizedValue);
+    if (
+      url.protocol !== 'https:' ||
+      !['thumb.wikimedia.org', 'upload.wikimedia.org'].includes(url.hostname)
+    ) {
+      return undefined;
+    }
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export function parseCommonsImageMetadata(
   value: unknown,
 ): Pick<
@@ -151,8 +178,7 @@ export function parseCommonsImageMetadata(
   const licenseUrl = metadataString(meta, 'LicenseUrl');
   const author =
     metadataString(meta, 'Artist') ?? metadataString(meta, 'Credit');
-  const imageUrl =
-    typeof info?.thumburl === 'string' ? info.thumburl : undefined;
+  const imageUrl = normalizeWikimediaImageUrl(info?.thumburl);
   const imageSourceUrl =
     typeof info?.descriptionurl === 'string' ? info.descriptionurl : undefined;
   if (!imageUrl || !imageSourceUrl || !author || !license || !licenseUrl)
@@ -195,8 +221,8 @@ async function imageMetadata(
       `https://commons.wikimedia.org/w/api.php?${params.toString()}`,
       {
         headers: {
-          'Api-User-Agent':
-            'TravelPassport/1.0 (React Native student travel discovery)',
+          'User-Agent': WIKIMEDIA_USER_AGENT,
+          'Api-User-Agent': WIKIMEDIA_USER_AGENT,
         },
       },
     );
@@ -283,10 +309,7 @@ export const travelContentApi = createApi({
         if (attractionsResult.error) return { error: attractionsResult.error };
         if (cultureResult.error) return { error: cultureResult.error };
         const attractionPages = searchPages(attractionsResult.data).filter(
-          page =>
-            !/^(tourism in .+|lists? of tourist attractions|tourist attractions?)$/i.test(
-              cleanText(page.title),
-            ),
+          page => !isBroadAttractionList(page),
         );
         const [attractions, culture] = await Promise.all([
           mapPages(attractionPages, normalizedCode, countryName),

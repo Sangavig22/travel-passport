@@ -25,6 +25,8 @@ jest.mock('../src/features/countries/api/countriesApi', () => ({
   useGetCountryByCodeQuery: jest.fn(),
 }));
 jest.mock('../src/features/travel/api/travelContentApi', () => ({
+  WIKIMEDIA_USER_AGENT:
+    'TravelPassport/1.0 (https://github.com/Sangavig22/travel-passport)',
   useGetCountryTravelContentQuery: jest.fn(),
 }));
 jest.mock('@react-navigation/native', () => ({
@@ -212,7 +214,13 @@ describe('travel companion country screens', () => {
       isError: false,
       refetch: jest.fn(),
     } as never);
-    const { getByText, getAllByText, getByRole } = renderScreen(
+    const {
+      getByText,
+      getAllByText,
+      getByRole,
+      getByLabelText,
+      queryByLabelText,
+    } = renderScreen(
       <AttractionsScreen
         route={{ params: { countryCode: 'LKA' } } as never}
         navigation={{} as never}
@@ -222,6 +230,18 @@ describe('travel companion country screens', () => {
     expect(getByText('Colombo')).toBeTruthy();
     expect(getAllByText('Sri Lanka').length).toBeGreaterThan(0);
     expect(getByText(/Test Photographer.*CC BY-SA 4.0/)).toBeTruthy();
+    const destinationImage = getByLabelText('Image for Colombo');
+    expect(getByLabelText('Loading destination photo')).toBeTruthy();
+    expect(destinationImage.props.source.headers['User-Agent']).toMatch(
+      /^TravelPassport\/1\.0/,
+    );
+    expect(destinationImage.props.source.headers.Accept).toContain(
+      'image/jpeg',
+    );
+    fireEvent(destinationImage, 'load', {
+      nativeEvent: { source: { width: 900, height: 600 } },
+    });
+    expect(queryByLabelText('Loading destination photo')).toBeNull();
     expect(travelContentQuery).toHaveBeenCalledWith(
       { countryCode: 'LKA', countryName: 'Sri Lanka' },
       { skip: false },
@@ -233,6 +253,92 @@ describe('travel companion country screens', () => {
       'https://commons.wikimedia.org/wiki/File:Colombo.jpg',
     );
     open.mockRestore();
+  });
+
+  test('shows the destination fallback when a licensed thumbnail fails to load', () => {
+    const sriLanka: Country = {
+      ...japan,
+      cca2: 'LK',
+      cca3: 'LKA',
+      name: {
+        common: 'Sri Lanka',
+        official: 'Democratic Socialist Republic of Sri Lanka',
+      },
+    };
+    countryQuery.mockReturnValue(queryResult({ data: sriLanka }));
+    travelContentQuery.mockReturnValue({
+      data: {
+        attractions: [
+          {
+            id: 2,
+            countryCode: 'LKA',
+            countryName: 'Sri Lanka',
+            title: 'Sigiriya',
+            description: 'A historic site in Sri Lanka.',
+            articleUrl: 'https://en.wikipedia.org/wiki/Sigiriya',
+            imageUrl: 'https://thumb.wikimedia.org/example.jpg',
+            imageAuthor: 'Photographer',
+            imageLicense: 'CC BY-SA 4.0',
+            imageSourceUrl:
+              'https://commons.wikimedia.org/wiki/File:Sigiriya.jpg',
+          },
+        ],
+        culture: [],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+    } as never);
+    const screen = renderScreen(
+      <AttractionsScreen
+        route={{ params: { countryCode: 'LKA' } } as never}
+        navigation={{} as never}
+      />,
+    );
+    const image = screen.getByLabelText('Image for Sigiriya');
+    fireEvent(image, 'error', { nativeEvent: { error: '403' } });
+    expect(screen.queryByLabelText('Loading destination photo')).toBeNull();
+    expect(screen.getByText('No licensed preview')).toBeTruthy();
+  });
+
+  test('shows a destination-specific fallback when Wikimedia has no licensed image', () => {
+    const france: Country = {
+      ...japan,
+      cca2: 'FR',
+      cca3: 'FRA',
+      name: { common: 'France', official: 'French Republic' },
+    };
+    countryQuery.mockReturnValue(queryResult({ data: france }));
+    travelContentQuery.mockReturnValue({
+      data: {
+        attractions: [
+          {
+            id: 3,
+            countryCode: 'FRA',
+            countryName: 'France',
+            title: 'Eiffel Tower',
+            description: 'A landmark in Paris, France.',
+            articleUrl: 'https://en.wikipedia.org/wiki/Eiffel_Tower',
+          },
+        ],
+        culture: [],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+    } as never);
+    const screen = renderScreen(
+      <AttractionsScreen
+        route={{ params: { countryCode: 'FRA' } } as never}
+        navigation={{} as never}
+      />,
+    );
+
+    expect(screen.getByText('Eiffel Tower')).toBeTruthy();
+    expect(screen.getByText('No licensed preview')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Read Eiffel Tower on Wikipedia' }),
+    ).toBeTruthy();
   });
 
   test('shows dynamically retrieved culture pages for a non-curated country', () => {

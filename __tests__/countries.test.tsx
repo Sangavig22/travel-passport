@@ -483,13 +483,17 @@ describe('my travel passport screen', () => {
       queryResult({ data: { countries: discoveryCountries, total: 254 } }),
     );
     const testStore = createFavouritesStore(['FRA'], ['LKA']);
-    const { getByText, getByRole, queryByText } = render(
-      <Provider store={testStore}>
-        <PassportScreen />
-      </Provider>,
-    );
+    const { getByText, getAllByText, getByRole, getByTestId, queryByText } =
+      render(
+        <Provider store={testStore}>
+          <PassportScreen />
+        </Provider>,
+      );
 
     expect(getByText('Countries visited')).toBeTruthy();
+    expect(getByText('Favourites')).toBeTruthy();
+    expect(getByTestId('passport-count-summary')).toBeTruthy();
+    expect(getAllByText('1')).toHaveLength(2);
     expect(queryByText('Saved favourites')).toBeNull();
     expect(getByText('Sri Lanka')).toBeTruthy();
     expect(queryByText('France')).toBeNull();

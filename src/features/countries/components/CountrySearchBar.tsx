@@ -1,7 +1,13 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppIcon } from '../../../components/shared/AppIcon';
 import { AppInput } from '../../../components/shared/AppInput';
-import { colors, radius, spacing } from '../../../theme/tokens';
+import {
+  colors,
+  radius,
+  spacing,
+  createThemedStyles,
+  baseColors,
+} from '../../../theme/tokens';
 
 type Props = {
   value: string;
@@ -39,32 +45,34 @@ export function CountrySearchBar({ value, onChangeText, onClear }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    minHeight: 56,
-    marginTop: spacing.medium,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.small,
-    paddingLeft: spacing.medium,
-    paddingRight: 4,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.medium,
-  },
-  input: {
-    flex: 1,
-    minHeight: 52,
-    paddingHorizontal: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-  },
-  clearButton: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: { opacity: 0.7 },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    container: {
+      minHeight: 56,
+      marginTop: spacing.medium,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.small,
+      paddingLeft: spacing.medium,
+      paddingRight: 4,
+      backgroundColor: baseColors.surface,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      borderRadius: radius.medium,
+    },
+    input: {
+      flex: 1,
+      minHeight: 52,
+      paddingHorizontal: 0,
+      borderWidth: 0,
+      backgroundColor: 'transparent',
+    },
+    clearButton: {
+      minWidth: 48,
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pressed: { opacity: 0.7 },
+  }),
+);

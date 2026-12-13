@@ -17,7 +17,15 @@ import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { useGetCountryByCodeQuery } from '../../countries/api/countriesApi';
 import type { Country } from '../../countries/types/country';
 import type { MainStackParamList } from '../../../navigation/types';
-import { colors, elevation, radius, spacing } from '../../../theme/tokens';
+import {
+  colors,
+  elevation,
+  radius,
+  spacing,
+  createThemedStyles,
+  baseColors,
+} from '../../../theme/tokens';
+import { useTheme } from '../../../theme/ThemeProvider';
 import {
   curatedAttractions,
   curatedCulture,
@@ -28,6 +36,7 @@ import {
 } from '../content/curatedCountryContent';
 import {
   useGetCountryTravelContentQuery,
+  WIKIMEDIA_USER_AGENT,
   type WikimediaCard as WikimediaTravelCard,
 } from '../api/travelContentApi';
 import {
@@ -178,25 +187,74 @@ function FactCard({
   );
 }
 
+function DestinationImageFallback({
+  countryName,
+  loading,
+}: {
+  countryName: string;
+  loading?: boolean;
+}) {
+  return (
+    <View style={styles.attractionImageFallback}>
+      <View style={styles.fallbackOrbit}>
+        {loading ? (
+          <ActivityIndicator
+            accessibilityLabel="Loading destination photo"
+            accessibilityRole="progressbar"
+            color={colors.primary}
+            size="large"
+          />
+        ) : (
+          <AppIcon name="map-pin" color={colors.primary} size={34} />
+        )}
+      </View>
+      <AppText style={styles.fallbackCountry}>{countryName}</AppText>
+      <AppText color={colors.textSecondary} style={styles.fallbackTitle}>
+        {loading ? 'Loading destination photo…' : 'No licensed preview'}
+      </AppText>
+      {!loading && (
+        <AppText color={colors.textSecondary} style={styles.fallbackCaption}>
+          Source article and details are below
+        </AppText>
+      )}
+    </View>
+  );
+}
+
 function AttractionCard({ fact }: { fact: CuratedAttraction }) {
   const [expanded, setExpanded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
 
   return (
     <View style={styles.attractionCard}>
       <View style={styles.attractionImageFrame}>
         {!imageFailed ? (
-          <Image
-            source={{ uri: fact.imageUrl }}
-            onError={() => setImageFailed(true)}
-            accessibilityLabel={`${fact.title}, ${fact.location}`}
-            style={styles.attractionImage}
-          />
+          <>
+            <Image
+              source={{
+                uri: fact.imageUrl,
+                headers: {
+                  'User-Agent': WIKIMEDIA_USER_AGENT,
+                  Accept: 'image/jpeg,image/png,image/webp,*/*;q=0.8',
+                },
+              }}
+              onLoad={() => setImageLoading(false)}
+              onError={() => {
+                setImageLoading(false);
+                setImageFailed(true);
+              }}
+              accessibilityLabel={`${fact.title}, ${fact.location}`}
+              style={styles.attractionImage}
+            />
+            {imageLoading && (
+              <View style={styles.imageLoadingOverlay}>
+                <DestinationImageFallback countryName="Japan" loading />
+              </View>
+            )}
+          </>
         ) : (
-          <View style={styles.attractionImageFallback}>
-            <AppIcon name="map-pin" color={colors.primary} size={36} />
-            <AppText color={colors.textSecondary}>Photo unavailable</AppText>
-          </View>
+          <DestinationImageFallback countryName="Japan" />
         )}
         <View style={styles.categoryPill}>
           <AppText style={styles.categoryText}>{fact.category}</AppText>
@@ -257,23 +315,39 @@ function AttractionCard({ fact }: { fact: CuratedAttraction }) {
 function WikimediaCardView({ item }: { item: WikimediaTravelCard }) {
   const [expanded, setExpanded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [imageLoading, setImageLoading] = useState(Boolean(item.imageUrl));
   return (
     <View style={styles.attractionCard}>
       <View style={styles.attractionImageFrame}>
         {item.imageUrl && !imageFailed ? (
-          <Image
-            source={{ uri: item.imageUrl }}
-            onError={() => setImageFailed(true)}
-            accessibilityLabel={`Image for ${item.title}`}
-            style={styles.attractionImage}
-          />
+          <>
+            <Image
+              source={{
+                uri: item.imageUrl,
+                headers: {
+                  'User-Agent': WIKIMEDIA_USER_AGENT,
+                  Accept: 'image/jpeg,image/png,image/webp,*/*;q=0.8',
+                },
+              }}
+              onLoad={() => setImageLoading(false)}
+              onError={() => {
+                setImageLoading(false);
+                setImageFailed(true);
+              }}
+              accessibilityLabel={`Image for ${item.title}`}
+              style={styles.attractionImage}
+            />
+            {imageLoading && (
+              <View style={styles.imageLoadingOverlay}>
+                <DestinationImageFallback
+                  countryName={item.countryName}
+                  loading
+                />
+              </View>
+            )}
+          </>
         ) : (
-          <View style={styles.attractionImageFallback}>
-            <AppIcon name="globe" color={colors.primary} size={34} />
-            <AppText color={colors.textSecondary}>
-              No licensed image available
-            </AppText>
-          </View>
+          <DestinationImageFallback countryName={item.countryName} />
         )}
         <View style={styles.categoryPill}>
           <AppText style={styles.categoryText}>{item.countryName}</AppText>
@@ -387,6 +461,7 @@ function EssentialCard({
 }
 
 export function AttractionsScreen({ route }: AttractionsProps) {
+  useTheme();
   const {
     data: country,
     isLoading,
@@ -465,6 +540,7 @@ export function AttractionsScreen({ route }: AttractionsProps) {
 }
 
 export function CultureScreen({ route }: CultureProps) {
+  useTheme();
   const {
     data: country,
     isLoading,
@@ -590,6 +666,7 @@ function currencySummary(country: Country): string {
 }
 
 export function TravelGuideScreen({ route }: GuideProps) {
+  useTheme();
   const dispatch = useAppDispatch();
   const {
     data: country,
@@ -739,7 +816,7 @@ export function TravelGuideScreen({ route }: GuideProps) {
             operators; fares and service schedules are not provided here.
           </AppText>
         </View>
-      )}{' '}
+      )}
       <SectionTitle>General preparation</SectionTitle>
       <View style={styles.notice}>
         <AppText style={styles.cardDescription}>
@@ -764,6 +841,7 @@ function validDate(value: string): boolean {
 }
 
 export function TravelJournalScreen({ route }: JournalProps) {
+  useTheme();
   const dispatch = useAppDispatch();
   const {
     data: country,
@@ -1015,369 +1093,412 @@ export function TravelJournalScreen({ route }: JournalProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.medium, paddingBottom: spacing.extraLarge },
-  eyebrow: {
-    color: colors.secondary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-  },
-  heading: {
-    color: colors.textPrimary,
-    fontSize: 27,
-    lineHeight: 33,
-    fontWeight: '700',
-    marginTop: 5,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 5,
-    marginBottom: spacing.medium,
-  },
-  countryBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.small,
-    backgroundColor: colors.surface,
-    padding: spacing.small,
-    borderRadius: radius.medium,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: spacing.medium,
-  },
-  flag: { width: 52, height: 36, resizeMode: 'cover', borderRadius: 4 },
-  countryBadgeText: { flex: 1, gap: 2 },
-  countryName: { fontSize: 15, fontWeight: '700' },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: spacing.medium,
-    marginBottom: spacing.small,
-  },
-  factCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.medium,
-    padding: spacing.medium,
-    marginBottom: spacing.small,
-    gap: spacing.small,
-    ...elevation.card,
-  },
-  attractionCard: {
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.medium,
-    marginBottom: spacing.medium,
-    ...elevation.card,
-  },
-  attractionImageFrame: {
-    height: 190,
-    backgroundColor: colors.primarySoft,
-  },
-  attractionImage: { width: '100%', height: '100%', resizeMode: 'cover' },
-  attractionImageFallback: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.small,
-  },
-  categoryPill: {
-    position: 'absolute',
-    left: spacing.small,
-    bottom: spacing.small,
-    paddingHorizontal: spacing.small,
-    minHeight: 30,
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-  },
-  categoryText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
-  attractionCopy: { padding: spacing.medium, gap: spacing.small },
-  attractionLocation: {
-    color: colors.secondary,
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  attractionTitle: {
-    color: colors.textPrimary,
-    fontSize: 20,
-    lineHeight: 25,
-    fontWeight: '700',
-  },
-  famousNote: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.small,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.small,
-    padding: spacing.small,
-  },
-  famousText: {
-    flex: 1,
-    color: colors.textPrimary,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  detailsButton: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  detailsLabel: { color: colors.primary, fontWeight: '700' },
-  photoCredit: { minHeight: 36, justifyContent: 'center' },
-  photoCreditText: { fontSize: 11, lineHeight: 15 },
-  skeletonCard: {
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    borderRadius: radius.medium,
-    marginBottom: spacing.medium,
-    paddingBottom: spacing.medium,
-  },
-  skeletonImage: { height: 165, backgroundColor: colors.skeleton },
-  skeletonTitle: {
-    height: 19,
-    width: '62%',
-    margin: spacing.medium,
-    backgroundColor: colors.skeleton,
-    borderRadius: radius.small,
-  },
-  skeletonLine: {
-    height: 12,
-    width: '86%',
-    marginHorizontal: spacing.medium,
-    marginBottom: spacing.small,
-    backgroundColor: colors.skeleton,
-    borderRadius: radius.pill,
-  },
-  skeletonShortLine: { width: '52%' },
-  essentialsGrid: { gap: spacing.small },
-  essentialCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.medium,
-    padding: spacing.medium,
-    ...elevation.card,
-  },
-  essentialIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.small,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.small,
-  },
-  essentialLabel: { color: colors.textPrimary, fontWeight: '700' },
-  essentialValue: { fontSize: 13, lineHeight: 19, marginTop: 3 },
-  factIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  cardDescription: { fontSize: 14, lineHeight: 21 },
-  sourceLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 3,
-    minHeight: 48,
-  },
-  sourceText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
-  dataSource: { color: colors.textSecondary, fontSize: 12, marginTop: 3 },
-  disclaimer: { fontSize: 12, lineHeight: 18, marginVertical: spacing.medium },
-  notice: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.medium,
-    padding: spacing.medium,
-    gap: spacing.small,
-    marginTop: spacing.small,
-  },
-  noticeTitle: { color: colors.textPrimary, fontWeight: '700', fontSize: 16 },
-  checklistSummary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.small,
-  },
-  progressText: { flex: 1, marginBottom: spacing.small },
-  checklistPercent: { color: colors.primary, fontWeight: '700' },
-  checklistProgressTrack: {
-    height: 10,
-    overflow: 'hidden',
-    borderRadius: radius.pill,
-    backgroundColor: colors.skeleton,
-    marginBottom: spacing.medium,
-  },
-  checklistProgressFill: {
-    height: '100%',
-    backgroundColor: colors.secondary,
-    borderRadius: radius.pill,
-  },
-  resetButton: {
-    minHeight: 48,
-    alignSelf: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.small,
-  },
-  disabledButton: { opacity: 0.45 },
-  resetLabel: { color: colors.primary, fontSize: 13, fontWeight: '700' },
-  checklist: { gap: spacing.small },
-  checkRow: {
-    minHeight: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.small,
-    backgroundColor: colors.surface,
-    borderRadius: radius.small,
-    paddingHorizontal: spacing.small,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  checkBox: {
-    width: 24,
-    height: 24,
-    borderWidth: 1,
-    borderColor: colors.textSecondary,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkBoxSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  checkLabel: { flex: 1, fontSize: 14 },
-  state: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.large,
-    backgroundColor: colors.background,
-  },
-  stateTitle: { fontSize: 18, fontWeight: '700', marginTop: spacing.medium },
-  stateMessage: {
-    textAlign: 'center',
-    lineHeight: 21,
-    marginTop: spacing.small,
-  },
-  retry: {
-    minHeight: 48,
-    paddingHorizontal: spacing.large,
-    borderRadius: radius.medium,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.large,
-  },
-  buttonLabel: { fontWeight: '700' },
-  noteInput: {
-    height: 120,
-    paddingTop: spacing.small,
-    marginBottom: spacing.small,
-  },
-  ratingLabel: { marginTop: spacing.small, color: colors.textSecondary },
-  ratingRow: {
-    flexDirection: 'row',
-    marginVertical: spacing.small,
-    gap: spacing.small,
-  },
-  ratingButton: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  formMessage: { marginVertical: spacing.small },
-  primaryButton: {
-    minHeight: 52,
-    borderRadius: radius.medium,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.small,
-  },
-  cancelButton: {
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelLabel: { color: colors.primary, fontWeight: '600' },
-  entryCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.medium,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.medium,
-    marginBottom: spacing.small,
-    ...elevation.card,
-  },
-  entryHeading: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  entryCountry: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.small,
-  },
-  entryFlag: { width: 45, height: 32, borderRadius: 4, resizeMode: 'cover' },
-  entryDate: { fontSize: 12, marginTop: 2 },
-  entryRating: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: spacing.small,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-  },
-  ratingValue: { color: colors.textPrimary, fontSize: 12, fontWeight: '700' },
-  journalEmpty: {
-    alignItems: 'center',
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.medium,
-    padding: spacing.large,
-    gap: spacing.small,
-  },
-  journalEmptyIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  entryActionButton: {
-    minWidth: 48,
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  entryActions: {
-    flexDirection: 'row',
-    gap: spacing.large,
-    marginTop: spacing.small,
-  },
-  deleteText: {
-    color: colors.error,
-    fontSize: 13,
-    fontWeight: '600',
-    paddingVertical: spacing.small,
-  },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: baseColors.background },
+    content: { padding: spacing.medium, paddingBottom: spacing.extraLarge },
+    eyebrow: {
+      color: baseColors.secondary,
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 1.1,
+    },
+    heading: {
+      color: baseColors.textPrimary,
+      fontSize: 27,
+      lineHeight: 33,
+      fontWeight: '700',
+      marginTop: 5,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 20,
+      marginTop: 5,
+      marginBottom: spacing.medium,
+    },
+    countryBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.small,
+      backgroundColor: baseColors.surface,
+      padding: spacing.small,
+      borderRadius: radius.medium,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      marginBottom: spacing.medium,
+    },
+    flag: { width: 52, height: 36, resizeMode: 'cover', borderRadius: 4 },
+    countryBadgeText: { flex: 1, gap: 2 },
+    countryName: { fontSize: 15, fontWeight: '700' },
+    sectionTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      marginTop: spacing.medium,
+      marginBottom: spacing.small,
+    },
+    factCard: {
+      backgroundColor: baseColors.surface,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      borderRadius: radius.medium,
+      padding: spacing.medium,
+      marginBottom: spacing.small,
+      gap: spacing.small,
+      ...elevation.card,
+    },
+    attractionCard: {
+      overflow: 'hidden',
+      backgroundColor: baseColors.surface,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      borderRadius: radius.medium,
+      marginBottom: spacing.medium,
+      ...elevation.card,
+    },
+    attractionImageFrame: {
+      height: 190,
+      backgroundColor: baseColors.primarySoft,
+    },
+    attractionImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+    imageLoadingOverlay: StyleSheet.absoluteFill,
+    attractionImageFallback: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.small,
+      padding: spacing.medium,
+    },
+    fallbackOrbit: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      borderWidth: 2,
+      borderColor: baseColors.border,
+      backgroundColor: baseColors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    fallbackCountry: {
+      color: baseColors.secondary,
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+    },
+    fallbackTitle: { fontSize: 14, fontWeight: '700', textAlign: 'center' },
+    fallbackCaption: { fontSize: 11, textAlign: 'center' },
+    categoryPill: {
+      position: 'absolute',
+      left: spacing.small,
+      bottom: spacing.small,
+      paddingHorizontal: spacing.small,
+      minHeight: 30,
+      justifyContent: 'center',
+      backgroundColor: baseColors.surface,
+      borderRadius: radius.pill,
+    },
+    categoryText: {
+      color: baseColors.primary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    attractionCopy: { padding: spacing.medium, gap: spacing.small },
+    attractionLocation: {
+      color: baseColors.secondary,
+      fontSize: 12,
+      fontWeight: '700',
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    attractionTitle: {
+      color: baseColors.textPrimary,
+      fontSize: 20,
+      lineHeight: 25,
+      fontWeight: '700',
+    },
+    famousNote: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.small,
+      backgroundColor: baseColors.primarySoft,
+      borderRadius: radius.small,
+      padding: spacing.small,
+    },
+    famousText: {
+      flex: 1,
+      color: baseColors.textPrimary,
+      fontSize: 13,
+      lineHeight: 19,
+    },
+    detailsButton: {
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    detailsLabel: { color: baseColors.primary, fontWeight: '700' },
+    photoCredit: { minHeight: 36, justifyContent: 'center' },
+    photoCreditText: { fontSize: 11, lineHeight: 15 },
+    skeletonCard: {
+      overflow: 'hidden',
+      backgroundColor: baseColors.surface,
+      borderRadius: radius.medium,
+      marginBottom: spacing.medium,
+      paddingBottom: spacing.medium,
+    },
+    skeletonImage: { height: 165, backgroundColor: baseColors.skeleton },
+    skeletonTitle: {
+      height: 19,
+      width: '62%',
+      margin: spacing.medium,
+      backgroundColor: baseColors.skeleton,
+      borderRadius: radius.small,
+    },
+    skeletonLine: {
+      height: 12,
+      width: '86%',
+      marginHorizontal: spacing.medium,
+      marginBottom: spacing.small,
+      backgroundColor: baseColors.skeleton,
+      borderRadius: radius.pill,
+    },
+    skeletonShortLine: { width: '52%' },
+    essentialsGrid: { gap: spacing.small },
+    essentialCard: {
+      backgroundColor: baseColors.surface,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      borderRadius: radius.medium,
+      padding: spacing.medium,
+      ...elevation.card,
+    },
+    essentialIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.small,
+      backgroundColor: baseColors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.small,
+    },
+    essentialLabel: { color: baseColors.textPrimary, fontWeight: '700' },
+    essentialValue: { fontSize: 13, lineHeight: 19, marginTop: 3 },
+    factIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: baseColors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cardTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: baseColors.textPrimary,
+    },
+    cardDescription: { fontSize: 14, lineHeight: 21 },
+    sourceLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 3,
+      minHeight: 48,
+    },
+    sourceText: { color: baseColors.primary, fontSize: 13, fontWeight: '600' },
+    dataSource: { color: baseColors.textSecondary, fontSize: 12, marginTop: 3 },
+    disclaimer: {
+      fontSize: 12,
+      lineHeight: 18,
+      marginVertical: spacing.medium,
+    },
+    notice: {
+      backgroundColor: baseColors.primarySoft,
+      borderRadius: radius.medium,
+      padding: spacing.medium,
+      gap: spacing.small,
+      marginTop: spacing.small,
+    },
+    noticeTitle: {
+      color: baseColors.textPrimary,
+      fontWeight: '700',
+      fontSize: 16,
+    },
+    checklistSummary: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.small,
+    },
+    progressText: { flex: 1, marginBottom: spacing.small },
+    checklistPercent: { color: baseColors.primary, fontWeight: '700' },
+    checklistProgressTrack: {
+      height: 10,
+      overflow: 'hidden',
+      borderRadius: radius.pill,
+      backgroundColor: baseColors.skeleton,
+      marginBottom: spacing.medium,
+    },
+    checklistProgressFill: {
+      height: '100%',
+      backgroundColor: baseColors.secondary,
+      borderRadius: radius.pill,
+    },
+    resetButton: {
+      minHeight: 48,
+      alignSelf: 'flex-end',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: spacing.small,
+    },
+    disabledButton: { opacity: 0.45 },
+    resetLabel: { color: baseColors.primary, fontSize: 13, fontWeight: '700' },
+    checklist: { gap: spacing.small },
+    checkRow: {
+      minHeight: 54,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.small,
+      backgroundColor: baseColors.surface,
+      borderRadius: radius.small,
+      paddingHorizontal: spacing.small,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+    },
+    checkBox: {
+      width: 24,
+      height: 24,
+      borderWidth: 1,
+      borderColor: baseColors.textSecondary,
+      borderRadius: 6,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkBoxSelected: {
+      backgroundColor: baseColors.primary,
+      borderColor: baseColors.primary,
+    },
+    checkLabel: { flex: 1, fontSize: 14 },
+    state: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.large,
+      backgroundColor: baseColors.background,
+    },
+    stateTitle: { fontSize: 18, fontWeight: '700', marginTop: spacing.medium },
+    stateMessage: {
+      textAlign: 'center',
+      lineHeight: 21,
+      marginTop: spacing.small,
+    },
+    retry: {
+      minHeight: 48,
+      paddingHorizontal: spacing.large,
+      borderRadius: radius.medium,
+      backgroundColor: baseColors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: spacing.large,
+    },
+    buttonLabel: { fontWeight: '700' },
+    noteInput: {
+      height: 120,
+      paddingTop: spacing.small,
+      marginBottom: spacing.small,
+    },
+    ratingLabel: { marginTop: spacing.small, color: baseColors.textSecondary },
+    ratingRow: {
+      flexDirection: 'row',
+      marginVertical: spacing.small,
+      gap: spacing.small,
+    },
+    ratingButton: {
+      minWidth: 48,
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    formMessage: { marginVertical: spacing.small },
+    primaryButton: {
+      minHeight: 52,
+      borderRadius: radius.medium,
+      backgroundColor: baseColors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: spacing.small,
+    },
+    cancelButton: {
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cancelLabel: { color: baseColors.primary, fontWeight: '600' },
+    entryCard: {
+      backgroundColor: baseColors.surface,
+      borderRadius: radius.medium,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      padding: spacing.medium,
+      marginBottom: spacing.small,
+      ...elevation.card,
+    },
+    entryHeading: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    entryCountry: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.small,
+    },
+    entryFlag: { width: 45, height: 32, borderRadius: 4, resizeMode: 'cover' },
+    entryDate: { fontSize: 12, marginTop: 2 },
+    entryRating: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: baseColors.primarySoft,
+      paddingHorizontal: spacing.small,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+    },
+    ratingValue: {
+      color: baseColors.textPrimary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    journalEmpty: {
+      alignItems: 'center',
+      backgroundColor: baseColors.primarySoft,
+      borderRadius: radius.medium,
+      padding: spacing.large,
+      gap: spacing.small,
+    },
+    journalEmptyIcon: {
+      width: 60,
+      height: 60,
+      borderRadius: 20,
+      backgroundColor: baseColors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    entryActionButton: {
+      minWidth: 48,
+      minHeight: 48,
+      justifyContent: 'center',
+    },
+    entryActions: {
+      flexDirection: 'row',
+      gap: spacing.large,
+      marginTop: spacing.small,
+    },
+    deleteText: {
+      color: baseColors.error,
+      fontSize: 13,
+      fontWeight: '600',
+      paddingVertical: spacing.small,
+    },
+  }),
+);

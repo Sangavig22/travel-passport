@@ -4,16 +4,18 @@ import { Controller, useForm } from 'react-hook-form';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppButton } from '../../../components/shared/AppButton';
 import { AppText } from '../../../components/shared/AppText';
-import { colors } from '../../../theme/tokens';
+import { colors, createThemedStyles } from '../../../theme/tokens';
 import type { AuthStackParamList } from '../../../navigation/types';
 import { AuthField } from '../components/AuthField';
 import { AuthLayout, authStyles } from '../components/AuthLayout';
 import { registerSchema, type RegisterForm } from '../schemas/authSchemas';
 import { register } from '../api/authApi';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export function RegisterScreen({ navigation }: Props) {
+  useTheme();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -174,6 +176,7 @@ export function RegisterScreen({ navigation }: Props) {
       <AppButton
         title={loading ? 'Creating account…' : 'Create account'}
         disabled={loading}
+        loading={loading}
         onPress={() => submit().then(() => undefined)}
       />
       <Pressable
@@ -198,6 +201,8 @@ export function RegisterScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  note: { textAlign: 'center', lineHeight: 18, marginTop: 6 },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    note: { textAlign: 'center', lineHeight: 18, marginTop: 6 },
+  }),
+);

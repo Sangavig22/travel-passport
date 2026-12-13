@@ -1,6 +1,13 @@
-import { useLayoutEffect, useState, type ComponentProps } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Image,
   Pressable,
   ScrollView,
@@ -20,7 +27,15 @@ import {
   getRegion,
 } from '../utils/countryFormatting';
 import type { MainStackParamList } from '../../../navigation/types';
-import { colors, elevation, radius, spacing } from '../../../theme/tokens';
+import {
+  colors,
+  elevation,
+  radius,
+  spacing,
+  createThemedStyles,
+  baseColors,
+} from '../../../theme/tokens';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CountryDetails'>;
 type CountryIconName = ComponentProps<typeof AppIcon>['name'];
@@ -178,6 +193,21 @@ function CountryHero({ country }: { country: Country }) {
 
 function FavouriteAction({ countryCode }: { countryCode: string }) {
   const { isFavourite, toggleFavourite } = useFavourite(countryCode);
+  const heartScale = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    Animated.sequence([
+      Animated.spring(heartScale, {
+        toValue: 1.24,
+        useNativeDriver: true,
+        speed: 30,
+      }),
+      Animated.spring(heartScale, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 24,
+      }),
+    ]).start();
+  }, [heartScale, isFavourite]);
   return (
     <Pressable
       accessibilityRole="button"
@@ -192,11 +222,13 @@ function FavouriteAction({ countryCode }: { countryCode: string }) {
         pressed && styles.pressed,
       ]}
     >
-      <AppIcon
-        name="heart"
-        color={isFavourite ? colors.secondary : colors.textSecondary}
-        size={22}
-      />
+      <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+        <AppIcon
+          name="heart"
+          color={isFavourite ? colors.accent : colors.textSecondary}
+          size={22}
+        />
+      </Animated.View>
     </Pressable>
   );
 }
@@ -230,6 +262,7 @@ function VisitedAction({ countryCode }: { countryCode: string }) {
 }
 
 export function CountryDetailsScreen({ route, navigation }: Props) {
+  useTheme();
   const { countryCode } = route.params;
   const { data, isLoading, isError, refetch } =
     useGetCountryByCodeQuery(countryCode);
@@ -435,167 +468,169 @@ export function CountryDetailsScreen({ route, navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.medium, paddingBottom: spacing.extraLarge },
-  hero: {
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    borderRadius: radius.large,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...elevation.card,
-  },
-  flagFrame: {
-    height: 190,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.skeleton,
-    padding: spacing.medium,
-  },
-  flag: { width: '100%', height: '100%' },
-  flagFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  nameBlock: { padding: spacing.medium },
-  countryHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.small,
-  },
-  countryHeadingCopy: { flex: 1, minWidth: 0 },
-  favouriteButton: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-  },
-  favouriteSelected: { backgroundColor: colors.primarySoft },
-  visitedButton: {
-    minHeight: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.small,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.medium,
-    marginTop: spacing.medium,
-  },
-  visitedSelected: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primarySoft,
-  },
-  visitedLabel: { color: colors.primary, fontWeight: '700' },
-  regionPill: {
-    alignSelf: 'flex-start',
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-  },
-  regionLabel: { color: colors.primary, fontSize: 12, fontWeight: '700' },
-  countryName: {
-    fontSize: 29,
-    lineHeight: 35,
-    fontWeight: '700',
-    marginTop: 10,
-  },
-  officialName: { fontSize: 14, lineHeight: 20, marginTop: 4 },
-  discoverSection: { marginTop: spacing.large },
-  travelLink: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.small,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.medium,
-    padding: spacing.small,
-    marginBottom: spacing.small,
-  },
-  travelLinkCopy: { flex: 1 },
-  travelLinkTitle: { fontSize: 15, fontWeight: '700' },
-  travelLinkDescription: { fontSize: 12, marginTop: 3 },
-  section: { marginTop: spacing.large },
-  sectionTitle: { fontSize: 19, fontWeight: '700', marginBottom: 10 },
-  sectionCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.medium,
-    paddingHorizontal: spacing.medium,
-  },
-  factRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 13,
-  },
-  factBorder: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  factIcon: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: colors.primarySoft,
-  },
-  factCopy: { flex: 1, gap: 3 },
-  factValue: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
-  coatSection: { marginTop: spacing.large },
-  coatCard: {
-    minHeight: 150,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.medium,
-    padding: spacing.medium,
-  },
-  coatImage: { width: '100%', height: 130 },
-  sourceNote: { textAlign: 'center', marginTop: spacing.large },
-  state: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background,
-    padding: spacing.large,
-  },
-  stateIcon: {
-    width: 62,
-    height: 62,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 22,
-    backgroundColor: colors.primarySoft,
-    marginBottom: spacing.medium,
-  },
-  stateTitle: { fontSize: 19, fontWeight: '700', textAlign: 'center' },
-  stateMessage: { textAlign: 'center', lineHeight: 21, marginTop: 8 },
-  retryButton: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.small,
-    backgroundColor: colors.primary,
-    borderRadius: radius.medium,
-    paddingHorizontal: spacing.medium,
-    marginTop: spacing.large,
-  },
-  retryText: { fontWeight: '700' },
-  pressed: { opacity: 0.82 },
-  refreshNotice: {
-    backgroundColor: '#FCE9E5',
-    borderRadius: radius.small,
-    padding: spacing.small,
-    marginBottom: spacing.medium,
-  },
-  refreshNoticeText: { fontSize: 13 },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: baseColors.background },
+    content: { padding: spacing.medium, paddingBottom: spacing.extraLarge },
+    hero: {
+      overflow: 'hidden',
+      backgroundColor: baseColors.surface,
+      borderRadius: radius.large,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      ...elevation.card,
+    },
+    flagFrame: {
+      height: 190,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: baseColors.skeleton,
+      padding: spacing.medium,
+    },
+    flag: { width: '100%', height: '100%' },
+    flagFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    nameBlock: { padding: spacing.medium },
+    countryHeading: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.small,
+    },
+    countryHeadingCopy: { flex: 1, minWidth: 0 },
+    favouriteButton: {
+      minWidth: 48,
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.pill,
+    },
+    favouriteSelected: { backgroundColor: baseColors.primarySoft },
+    visitedButton: {
+      minHeight: 50,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.small,
+      backgroundColor: baseColors.surface,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      borderRadius: radius.medium,
+      marginTop: spacing.medium,
+    },
+    visitedSelected: {
+      backgroundColor: baseColors.primarySoft,
+      borderColor: baseColors.primarySoft,
+    },
+    visitedLabel: { color: baseColors.primary, fontWeight: '700' },
+    regionPill: {
+      alignSelf: 'flex-start',
+      borderRadius: radius.pill,
+      backgroundColor: baseColors.primarySoft,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+    },
+    regionLabel: { color: baseColors.primary, fontSize: 12, fontWeight: '700' },
+    countryName: {
+      fontSize: 29,
+      lineHeight: 35,
+      fontWeight: '700',
+      marginTop: 10,
+    },
+    officialName: { fontSize: 14, lineHeight: 20, marginTop: 4 },
+    discoverSection: { marginTop: spacing.large },
+    travelLink: {
+      minHeight: 72,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.small,
+      backgroundColor: baseColors.surface,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      borderRadius: radius.medium,
+      padding: spacing.small,
+      marginBottom: spacing.small,
+    },
+    travelLinkCopy: { flex: 1 },
+    travelLinkTitle: { fontSize: 15, fontWeight: '700' },
+    travelLinkDescription: { fontSize: 12, marginTop: 3 },
+    section: { marginTop: spacing.large },
+    sectionTitle: { fontSize: 19, fontWeight: '700', marginBottom: 10 },
+    sectionCard: {
+      backgroundColor: baseColors.surface,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      borderRadius: radius.medium,
+      paddingHorizontal: spacing.medium,
+    },
+    factRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingVertical: 13,
+    },
+    factBorder: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: baseColors.border,
+    },
+    factIcon: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 12,
+      backgroundColor: baseColors.primarySoft,
+    },
+    factCopy: { flex: 1, gap: 3 },
+    factValue: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
+    coatSection: { marginTop: spacing.large },
+    coatCard: {
+      minHeight: 150,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: baseColors.surface,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      borderRadius: radius.medium,
+      padding: spacing.medium,
+    },
+    coatImage: { width: '100%', height: 130 },
+    sourceNote: { textAlign: 'center', marginTop: spacing.large },
+    state: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: baseColors.background,
+      padding: spacing.large,
+    },
+    stateIcon: {
+      width: 62,
+      height: 62,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 22,
+      backgroundColor: baseColors.primarySoft,
+      marginBottom: spacing.medium,
+    },
+    stateTitle: { fontSize: 19, fontWeight: '700', textAlign: 'center' },
+    stateMessage: { textAlign: 'center', lineHeight: 21, marginTop: 8 },
+    retryButton: {
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.small,
+      backgroundColor: baseColors.primary,
+      borderRadius: radius.medium,
+      paddingHorizontal: spacing.medium,
+      marginTop: spacing.large,
+    },
+    retryText: { fontWeight: '700' },
+    pressed: { opacity: 0.82 },
+    refreshNotice: {
+      backgroundColor: '#FCE9E5',
+      borderRadius: radius.small,
+      padding: spacing.small,
+      marginBottom: spacing.medium,
+    },
+    refreshNoticeText: { fontSize: 13 },
+  }),
+);

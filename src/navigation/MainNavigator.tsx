@@ -1,6 +1,8 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { MainStackParamList } from './types';
 import { MainTabs } from './MainTabs';
+import { colors } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeProvider';
 import { CountryDetailsScreen } from '../features/countries/screens/CountryDetailsScreen';
 import {
   AttractionsScreen,
@@ -12,8 +14,16 @@ import {
 const Stack = createNativeStackNavigator<MainStackParamList>();
 
 export function MainNavigator() {
+  useTheme();
   return (
-    <Stack.Navigator>
+    <Stack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.primary,
+        headerTitleStyle: { color: colors.primary, fontWeight: '700' },
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
       <Stack.Screen
         name="MainTabs"
         component={MainTabs}

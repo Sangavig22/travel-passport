@@ -1,4 +1,6 @@
 import {
+  isBroadAttractionList,
+  normalizeWikimediaImageUrl,
   parseCommonsImageMetadata,
   parseRelevantSearchResults,
 } from '../src/features/travel/api/travelContentApi';
@@ -46,9 +48,51 @@ describe('Wikipedia country result validation', () => {
       parseRelevantSearchResults({ pages: [{ title: 'Kyoto' }] }, ''),
     ).toEqual([]);
   });
+
+  test('drops broad attraction list pages from usable place results', () => {
+    expect(
+      [
+        {
+          title: 'List of tourist attractions in Calgary',
+          key: 'List_of_tourist_attractions_in_Calgary',
+          excerpt: 'Attractions in Calgary, Canada.',
+        },
+        {
+          title: 'Mount Royal Park',
+          key: 'Mount_Royal_Park',
+          excerpt: 'Mount Royal Park is in Montreal, Canada.',
+        },
+      ]
+        .filter(page => !isBroadAttractionList(page))
+        .map(page => page.title),
+    ).toEqual(['Mount Royal Park']);
+  });
 });
 
 describe('Wikimedia Commons photo attribution', () => {
+  test('uses the current Commons thumbnail host for trusted images only', () => {
+    expect(
+      normalizeWikimediaImageUrl(
+        'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/photo.jpg/800px-photo.jpg',
+      ),
+    ).toBe(
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/photo.jpg/800px-photo.jpg',
+    );
+    expect(
+      normalizeWikimediaImageUrl(
+        'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/photo.jpg/800px-photo.jpg',
+      ),
+    ).toBe(
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/photo.jpg/800px-photo.jpg',
+    );
+    expect(
+      normalizeWikimediaImageUrl('https://images.example.test/photo.jpg'),
+    ).toBeUndefined();
+    expect(
+      normalizeWikimediaImageUrl('http://upload.wikimedia.org/a.jpg'),
+    ).toBeUndefined();
+  });
+
   test('requires image, author, license, and file source before displaying a photo', () => {
     const valid = {
       query: {
@@ -83,7 +127,9 @@ describe('Wikimedia Commons photo attribution', () => {
       parseCommonsImageMetadata({
         query: {
           pages: {
-            '1': { imageinfo: [{ thumburl: 'https://example.test/a.jpg' }] },
+            '1': {
+              imageinfo: [{ thumburl: 'https://example.test/a.jpg' }],
+            },
           },
         },
       }),
