@@ -197,7 +197,7 @@ export function FavouritesScreen() {
   );
   const favouriteCountries = useMemo(
     () =>
-      countryCodes.flatMap(code => {
+      [...new Set(countryCodes)].flatMap(code => {
         const country = countryIndex.get(code);
         return country ? [country] : [];
       }),

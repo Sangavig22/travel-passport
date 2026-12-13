@@ -20,7 +20,6 @@ import type {
   MainTabParamList,
 } from '../../../navigation/types';
 import { colors, elevation, radius, spacing } from '../../../theme/tokens';
-import { favouriteRemoved } from '../../favourites/state/favouritesSlice';
 import { visitedCountryRemoved } from '../state/visitedSlice';
 
 type PassportNavigation = BottomTabNavigationProp<
@@ -29,22 +28,13 @@ type PassportNavigation = BottomTabNavigationProp<
 > &
   NativeStackNavigationProp<MainStackParamList>;
 type IconName = ComponentProps<typeof AppIcon>['name'];
-type CollectionKind = 'visited' | 'favourites';
 const EMPTY_COUNTRIES: Country[] = [];
 
-function CountCard({
-  label,
-  count,
-  icon,
-}: {
-  label: string;
-  count: number;
-  icon: 'check-circle' | 'heart';
-}) {
+function CountCard({ label, count }: { label: string; count: number }) {
   return (
     <View style={styles.countCard}>
       <View style={styles.countIcon}>
-        <AppIcon name={icon} color={colors.primary} size={19} />
+        <AppIcon name="check-circle" color={colors.primary} size={19} />
       </View>
       <AppText style={styles.count}>{count}</AppText>
       <AppText color={colors.textSecondary} style={styles.countLabel}>
@@ -56,21 +46,15 @@ function CountCard({
 
 function PassportCountryRow({
   country,
-  kind,
   onOpen,
   onRemove,
 }: {
   country: Country;
-  kind: CollectionKind;
   onOpen: () => void;
   onRemove: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const visited = kind === 'visited';
-  const actionLabel = visited
-    ? `Unmark ${country.name.common} as visited`
-    : `Remove ${country.name.common} from favourites`;
-  const actionIcon: IconName = visited ? 'check-circle' : 'heart';
+  const actionLabel = `Unmark ${country.name.common} as visited`;
 
   return (
     <View style={styles.countryRow}>
@@ -120,11 +104,7 @@ function PassportCountryRow({
           pressed && styles.pressed,
         ]}
       >
-        <AppIcon
-          name={actionIcon}
-          color={visited ? colors.success : colors.secondary}
-          size={20}
-        />
+        <AppIcon name="check-circle" color={colors.success} size={20} />
       </Pressable>
     </View>
   );
@@ -133,7 +113,6 @@ function PassportCountryRow({
 function CountryCollection({
   title,
   icon,
-  kind,
   countries,
   emptyMessage,
   onOpen,
@@ -141,7 +120,6 @@ function CountryCollection({
 }: {
   title: string;
   icon: IconName;
-  kind: CollectionKind;
   countries: Country[];
   emptyMessage: string;
   onOpen: (country: Country) => void;
@@ -167,7 +145,6 @@ function CountryCollection({
             <PassportCountryRow
               key={country.cca3}
               country={country}
-              kind={kind}
               onOpen={() => onOpen(country)}
               onRemove={() => onRemove(country)}
             />
@@ -188,7 +165,6 @@ export function PassportScreen() {
   const navigation = useNavigation<PassportNavigation>();
   const dispatch = useAppDispatch();
   const visited = useAppSelector(state => state.visited);
-  const favouriteCodes = useAppSelector(state => state.favourites.countryCodes);
   const {
     data: catalogue,
     isLoading,
@@ -203,19 +179,11 @@ export function PassportScreen() {
   );
   const visitedCountries = useMemo(
     () =>
-      visited.countryCodes.flatMap(code => {
+      [...new Set(visited.countryCodes)].flatMap(code => {
         const country = countryIndex.get(code);
         return country ? [country] : [];
       }),
     [countryIndex, visited.countryCodes],
-  );
-  const favouriteCountries = useMemo(
-    () =>
-      favouriteCodes.flatMap(code => {
-        const country = countryIndex.get(code);
-        return country ? [country] : [];
-      }),
-    [countryIndex, favouriteCodes],
   );
   const totalCountries = catalogue?.total ?? 0;
   const visitedCount = visited.countryCodes.length;
@@ -242,18 +210,7 @@ export function PassportScreen() {
         </AppText>
       </View>
 
-      <View style={styles.countRow}>
-        <CountCard
-          label="Countries visited"
-          count={visitedCount}
-          icon="check-circle"
-        />
-        <CountCard
-          label="Saved favourites"
-          count={favouriteCodes.length}
-          icon="heart"
-        />
-      </View>
+      <CountCard label="Countries visited" count={visitedCount} />
 
       <View style={styles.progressCard}>
         <View style={styles.progressHeading}>
@@ -330,20 +287,10 @@ export function PassportScreen() {
           <CountryCollection
             title="Visited countries"
             icon="check-circle"
-            kind="visited"
             countries={visitedCountries}
             emptyMessage="Countries you mark as visited will appear here."
             onOpen={openCountry}
             onRemove={country => dispatch(visitedCountryRemoved(country.cca3))}
-          />
-          <CountryCollection
-            title="Saved favourites"
-            icon="heart"
-            kind="favourites"
-            countries={favouriteCountries}
-            emptyMessage="Countries you save as favourites will appear here."
-            onOpen={openCountry}
-            onRemove={country => dispatch(favouriteRemoved(country.cca3))}
           />
         </>
       )}
@@ -378,9 +325,7 @@ const styles = StyleSheet.create({
   },
   heading: { fontSize: 29, lineHeight: 35, fontWeight: '700', marginTop: 8 },
   intro: { fontSize: 14, lineHeight: 21, marginTop: 5 },
-  countRow: { flexDirection: 'row', gap: spacing.small },
   countCard: {
-    flex: 1,
     minHeight: 132,
     backgroundColor: colors.surface,
     borderWidth: 1,

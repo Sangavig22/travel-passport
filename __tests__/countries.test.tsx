@@ -478,17 +478,22 @@ describe('country details screen', () => {
 });
 
 describe('my travel passport screen', () => {
-  test('shows separate visited and favourite counts and catalogue progress', () => {
+  test('shows visited countries and progress without duplicating favourites', () => {
     query.mockReturnValue(
       queryResult({ data: { countries: discoveryCountries, total: 254 } }),
     );
-    const { getByText, getAllByText, getByRole, queryByText } =
-      renderWithFavourites(<PassportScreen />, ['FRA'], ['LKA']);
+    const testStore = createFavouritesStore(['FRA'], ['LKA']);
+    const { getByText, getByRole, queryByText } = render(
+      <Provider store={testStore}>
+        <PassportScreen />
+      </Provider>,
+    );
 
     expect(getByText('Countries visited')).toBeTruthy();
-    expect(getAllByText('Saved favourites')).toHaveLength(2);
+    expect(queryByText('Saved favourites')).toBeNull();
     expect(getByText('Sri Lanka')).toBeTruthy();
-    expect(getByText('France')).toBeTruthy();
+    expect(queryByText('France')).toBeNull();
+    expect(testStore.getState().favourites.countryCodes).toEqual(['FRA']);
     expect(getByText('1 of 254 countries')).toBeTruthy();
     expect(getByText('0.4%')).toBeTruthy();
 
@@ -501,16 +506,9 @@ describe('my travel passport screen', () => {
       getByRole('button', { name: 'Unmark Sri Lanka as visited' }),
     );
     expect(queryByText('Sri Lanka')).toBeNull();
+    expect(testStore.getState().favourites.countryCodes).toEqual(['FRA']);
     expect(
       getByText('Countries you mark as visited will appear here.'),
-    ).toBeTruthy();
-
-    fireEvent.press(
-      getByRole('button', { name: 'Remove France from favourites' }),
-    );
-    expect(queryByText('France')).toBeNull();
-    expect(
-      getByText('Countries you save as favourites will appear here.'),
     ).toBeTruthy();
 
     fireEvent.press(getByRole('button', { name: 'Explore countries' }));
@@ -584,6 +582,25 @@ describe('favourites screen', () => {
       getByRole('button', { name: 'Remove Norway from favourites' }),
     );
     expect(getByText('Your passport is waiting!')).toBeTruthy();
+  });
+
+  test('renders each saved country once and removal preserves visited status', () => {
+    query.mockReturnValue(
+      queryResult({ data: { countries: [norway], total: 1 } }),
+    );
+    const testStore = createFavouritesStore(['NOR', 'NOR'], ['NOR']);
+    const { getAllByText, getByRole } = render(
+      <Provider store={testStore}>
+        <FavouritesScreen />
+      </Provider>,
+    );
+
+    expect(getAllByText('Norway')).toHaveLength(1);
+    fireEvent.press(
+      getByRole('button', { name: 'Remove Norway from favourites' }),
+    );
+    expect(testStore.getState().favourites.countryCodes).toEqual([]);
+    expect(testStore.getState().visited.countryCodes).toEqual(['NOR']);
   });
 });
 
