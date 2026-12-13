@@ -482,20 +482,63 @@ describe('my travel passport screen', () => {
     query.mockReturnValue(
       queryResult({ data: { countries: discoveryCountries, total: 254 } }),
     );
-    const { getByText, getByRole } = renderWithFavourites(
+    const { getByText, getAllByText, getByRole, queryByText } =
+      renderWithFavourites(<PassportScreen />, ['FRA'], ['LKA']);
+
+    expect(getByText('Countries visited')).toBeTruthy();
+    expect(getAllByText('Saved favourites')).toHaveLength(2);
+    expect(getByText('Sri Lanka')).toBeTruthy();
+    expect(getByText('France')).toBeTruthy();
+    expect(getByText('1 of 254 countries')).toBeTruthy();
+    expect(getByText('0.4%')).toBeTruthy();
+
+    fireEvent.press(getByRole('button', { name: 'View Sri Lanka details' }));
+    expect(mockNavigate).toHaveBeenCalledWith('CountryDetails', {
+      countryCode: 'LKA',
+    });
+
+    fireEvent.press(
+      getByRole('button', { name: 'Unmark Sri Lanka as visited' }),
+    );
+    expect(queryByText('Sri Lanka')).toBeNull();
+    expect(
+      getByText('Countries you mark as visited will appear here.'),
+    ).toBeTruthy();
+
+    fireEvent.press(
+      getByRole('button', { name: 'Remove France from favourites' }),
+    );
+    expect(queryByText('France')).toBeNull();
+    expect(
+      getByText('Countries you save as favourites will appear here.'),
+    ).toBeTruthy();
+
+    fireEvent.press(getByRole('button', { name: 'Explore countries' }));
+    expect(mockNavigate).toHaveBeenCalledWith('Discover');
+  });
+
+  test('keeps saved counts and offers retry when the catalogue fails', () => {
+    const refetch = jest.fn();
+    query.mockReturnValue(queryResult({ isError: true, refetch }));
+    const { getByText, getByRole, queryByText } = renderWithFavourites(
       <PassportScreen />,
       ['FRA'],
       ['LKA'],
     );
 
-    expect(getByText('Countries visited')).toBeTruthy();
-    expect(getByText('Saved favourites')).toBeTruthy();
-    expect(getByText('1 of 254 countries')).toBeTruthy();
-    expect(getByText('0.4%')).toBeTruthy();
-    fireEvent.press(getByRole('button', { name: 'Explore countries' }));
-    expect(mockNavigate).toHaveBeenCalledWith('Discover');
+    expect(
+      getByText(
+        'Your saved counts are intact. Country names will appear when the catalogue is available.',
+      ),
+    ).toBeTruthy();
+    expect(
+      queryByText('Countries you mark as visited will appear here.'),
+    ).toBeNull();
+    fireEvent.press(
+      getByRole('button', { name: 'Retry loading passport countries' }),
+    );
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
-
   test('marks a country visited from its detail screen', () => {
     detailsQuery.mockReturnValue(queryResult({ data: norway }));
     const testStore = createFavouritesStore();
