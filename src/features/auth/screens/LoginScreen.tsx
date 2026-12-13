@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppButton } from '../../../components/shared/AppButton';
@@ -8,13 +8,15 @@ import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { signIn } from '../state/authSlice';
 import { loginSchema, type LoginForm } from '../schemas/authSchemas';
 import type { AuthStackParamList } from '../../../navigation/types';
-import { colors } from '../../../theme/tokens';
+import { colors, createThemedStyles } from '../../../theme/tokens';
 import { AuthField } from '../components/AuthField';
 import { AuthLayout, authStyles } from '../components/AuthLayout';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
+  useTheme();
   const dispatch = useAppDispatch();
   const { isLoading, error } = useAppSelector(state => state.auth);
   const [showPassword, setShowPassword] = useState(false);
@@ -90,11 +92,9 @@ export function LoginScreen({ navigation }: Props) {
       <AppButton
         title={isLoading ? 'Signing in…' : 'Sign in'}
         disabled={isLoading}
+        loading={isLoading}
         onPress={() => submit().then(() => undefined)}
       />
-      {isLoading && (
-        <ActivityIndicator color={colors.primary} style={styles.loading} />
-      )}
       <Pressable
         style={authStyles.linkRow}
         onPress={() => navigation.navigate('Register')}
@@ -114,7 +114,8 @@ export function LoginScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  loading: { marginTop: 12 },
-  hint: { textAlign: 'center', marginTop: 12, lineHeight: 18 },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    hint: { textAlign: 'center', marginTop: 12, lineHeight: 18 },
+  }),
+);

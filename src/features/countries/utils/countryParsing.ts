@@ -51,6 +51,23 @@ function parseLanguages(value: unknown): Record<string, string> | undefined {
 function parseCurrencies(
   value: unknown,
 ): Record<string, CountryCurrency> | undefined {
+  if (Array.isArray(value)) {
+    const currencies = value.flatMap(item => {
+      if (!isRecord(item)) return [];
+      const code = optionalString(item.code);
+      if (!code) return [];
+      return [
+        [
+          code,
+          {
+            name: optionalString(item.name),
+            symbol: optionalString(item.symbol),
+          },
+        ] as const,
+      ];
+    });
+    return currencies.length ? Object.fromEntries(currencies) : undefined;
+  }
   if (!isRecord(value)) return undefined;
   const currencies = Object.entries(value).flatMap(([code, item]) => {
     if (!isRecord(item)) return [];

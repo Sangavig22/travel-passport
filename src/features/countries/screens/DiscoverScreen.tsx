@@ -29,7 +29,14 @@ import type {
   MainStackParamList,
   MainTabParamList,
 } from '../../../navigation/types';
-import { colors, radius, spacing } from '../../../theme/tokens';
+import {
+  colors,
+  radius,
+  spacing,
+  createThemedStyles,
+  baseColors,
+} from '../../../theme/tokens';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 type DiscoverNavigation = BottomTabNavigationProp<
   MainTabParamList,
@@ -89,7 +96,7 @@ function DiscoverHeader({
           </AppText>
         </View>
         <View style={styles.heroIcon}>
-          <AppIcon name="globe" color={colors.secondary} size={30} />
+          <AppIcon name="globe" color={colors.heroDecoration} size={30} />
         </View>
       </View>
 
@@ -240,11 +247,18 @@ function EmptyState({
 }
 
 export function DiscoverScreen() {
+  useTheme();
   const navigation = useNavigation<DiscoverNavigation>();
   const dispatch = useAppDispatch();
   const favouriteCodes = useAppSelector(state => state.favourites.countryCodes);
-  const { data, isLoading, isFetching, isError, refetch } =
-    useGetCountriesQuery();
+  const {
+    data: catalogue,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useGetCountriesQuery();
+  const data = catalogue?.countries;
   const showLoading = isLoading || (isFetching && !data?.length);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRegion, setSelectedRegion] = useState<CountryRegion>('All');
@@ -354,142 +368,148 @@ function ListSeparator() {
   return <View style={styles.separator} />;
 }
 
-const styles = StyleSheet.create({
-  list: { flex: 1, backgroundColor: colors.background },
-  content: { flexGrow: 1, paddingHorizontal: spacing.medium, paddingTop: 12 },
-  brandLine: {
-    minHeight: 28,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    marginBottom: 14,
-  },
-  brandMark: {
-    width: 25,
-    height: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 9,
-    backgroundColor: colors.primary,
-  },
-  brandName: { fontSize: 11, fontWeight: '700', letterSpacing: 1.05 },
-  brandDot: { color: colors.secondary, fontWeight: '700' },
-  brandCaption: { fontSize: 10, letterSpacing: 0.75 },
-  hero: {
-    minHeight: 196,
-    flexDirection: 'row',
-    alignItems: 'center',
-    overflow: 'hidden',
-    backgroundColor: colors.primary,
-    borderRadius: radius.large,
-    paddingVertical: 20,
-    paddingHorizontal: 20,
-  },
-  heroCopy: { flex: 1, zIndex: 1 },
-  heroEyebrow: {
-    color: colors.heroEyebrow,
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 1.25,
-  },
-  heroTitle: {
-    color: colors.surface,
-    fontSize: 34,
-    lineHeight: 38,
-    fontWeight: '700',
-    marginTop: 8,
-  },
-  heroDescription: {
-    color: colors.heroBody,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 8,
-    maxWidth: 230,
-  },
-  heroDecoration: {
-    position: 'absolute',
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    right: -74,
-    top: -83,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.035)',
-  },
-  heroIcon: {
-    width: 56,
-    height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    marginLeft: 8,
-  },
-  sectionHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 26,
-    marginBottom: 14,
-  },
-  sectionCopy: { flex: 1, gap: 4 },
-  sectionTitle: { fontSize: 21, fontWeight: '700' },
-  sectionSubtitle: { fontSize: 13 },
-  clearFiltersButton: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.small,
-    marginLeft: spacing.small,
-  },
-  clearFiltersLabel: { color: colors.primary, fontSize: 13, fontWeight: '700' },
-  countIcon: {
-    width: 42,
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 15,
-    backgroundColor: colors.primarySoft,
-    marginLeft: spacing.small,
-  },
-  separator: { height: 12 },
-  bottomSpace: { height: 24 },
-  stateList: { gap: 12, paddingBottom: 24 },
-  emptyState: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.large,
-    paddingTop: 42,
-    paddingBottom: 36,
-  },
-  emptyIcon: {
-    width: 62,
-    height: 62,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 22,
-    backgroundColor: colors.primarySoft,
-    marginBottom: spacing.medium,
-  },
-  emptyTitle: { fontSize: 19, fontWeight: '700', textAlign: 'center' },
-  emptyBody: {
-    textAlign: 'center',
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: 8,
-  },
-  retryButton: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.primary,
-    borderRadius: radius.medium,
-    paddingHorizontal: 18,
-    marginTop: 20,
-  },
-  retryLabel: { fontWeight: '700' },
-  pressed: { opacity: 0.84 },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    list: { flex: 1, backgroundColor: baseColors.background },
+    content: { flexGrow: 1, paddingHorizontal: spacing.medium, paddingTop: 12 },
+    brandLine: {
+      minHeight: 28,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      marginBottom: 14,
+    },
+    brandMark: {
+      width: 25,
+      height: 25,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 9,
+      backgroundColor: baseColors.primary,
+    },
+    brandName: { fontSize: 11, fontWeight: '700', letterSpacing: 1.05 },
+    brandDot: { color: baseColors.secondary, fontWeight: '700' },
+    brandCaption: { fontSize: 10, letterSpacing: 0.75 },
+    hero: {
+      minHeight: 196,
+      flexDirection: 'row',
+      alignItems: 'center',
+      overflow: 'hidden',
+      backgroundColor: baseColors.primary,
+      borderRadius: radius.large,
+      paddingVertical: 20,
+      paddingHorizontal: 20,
+    },
+    heroCopy: { flex: 1, zIndex: 1 },
+    heroEyebrow: {
+      color: baseColors.heroEyebrow,
+      fontSize: 9,
+      fontWeight: '700',
+      letterSpacing: 1.25,
+    },
+    heroTitle: {
+      color: baseColors.surface,
+      fontSize: 34,
+      lineHeight: 38,
+      fontWeight: '700',
+      marginTop: 8,
+    },
+    heroDescription: {
+      color: baseColors.heroBody,
+      fontSize: 13,
+      lineHeight: 19,
+      marginTop: 8,
+      maxWidth: 230,
+    },
+    heroDecoration: {
+      position: 'absolute',
+      width: 190,
+      height: 190,
+      borderRadius: 95,
+      right: -74,
+      top: -83,
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.12)',
+      backgroundColor: 'rgba(255,255,255,0.035)',
+    },
+    heroIcon: {
+      width: 56,
+      height: 56,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 20,
+      backgroundColor: baseColors.heroIconSurface,
+      marginLeft: 8,
+    },
+    sectionHeading: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 26,
+      marginBottom: 14,
+    },
+    sectionCopy: { flex: 1, gap: 4 },
+    sectionTitle: { fontSize: 21, fontWeight: '700' },
+    sectionSubtitle: { fontSize: 13 },
+    clearFiltersButton: {
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: spacing.small,
+      marginLeft: spacing.small,
+    },
+    clearFiltersLabel: {
+      color: baseColors.primary,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    countIcon: {
+      width: 42,
+      height: 42,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 15,
+      backgroundColor: baseColors.primarySoft,
+      marginLeft: spacing.small,
+    },
+    separator: { height: 12 },
+    bottomSpace: { height: 24 },
+    stateList: { gap: 12, paddingBottom: 24 },
+    emptyState: {
+      alignItems: 'center',
+      paddingHorizontal: spacing.large,
+      paddingTop: 42,
+      paddingBottom: 36,
+    },
+    emptyIcon: {
+      width: 62,
+      height: 62,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 22,
+      backgroundColor: baseColors.primarySoft,
+      marginBottom: spacing.medium,
+    },
+    emptyTitle: { fontSize: 19, fontWeight: '700', textAlign: 'center' },
+    emptyBody: {
+      textAlign: 'center',
+      fontSize: 14,
+      lineHeight: 21,
+      marginTop: 8,
+    },
+    retryButton: {
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: baseColors.primary,
+      borderRadius: radius.medium,
+      paddingHorizontal: 18,
+      marginTop: 20,
+    },
+    retryLabel: { fontWeight: '700' },
+    pressed: { opacity: 0.84 },
+  }),
+);

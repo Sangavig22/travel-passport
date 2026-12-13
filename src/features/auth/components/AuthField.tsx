@@ -2,8 +2,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppIcon } from '../../../components/shared/AppIcon';
 import { AppInput } from '../../../components/shared/AppInput';
 import { AppText } from '../../../components/shared/AppText';
-import { colors } from '../../../theme/tokens';
+import { colors, createThemedStyles, baseColors } from '../../../theme/tokens';
 import { authStyles } from './AuthLayout';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 type Props = {
   label: string;
@@ -27,6 +28,7 @@ export function AuthField({
   onToggleVisible,
   ...inputProps
 }: Props) {
+  useTheme();
   return (
     <View style={authStyles.field}>
       <AppText style={authStyles.label}>{label}</AppText>
@@ -70,7 +72,9 @@ export function AuthField({
   );
 }
 
-const styles = StyleSheet.create({
-  input: { backgroundColor: colors.surface },
-  invalid: { borderColor: colors.error },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    input: { backgroundColor: baseColors.surface },
+    invalid: { borderColor: baseColors.error },
+  }),
+);
