@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { Text, type TextProps, type TextStyle } from 'react-native';
 import { colors, typography } from '../../theme/tokens';
+import { useTheme } from '../../theme/ThemeProvider';
 
 type AppTextProps = PropsWithChildren<
   TextProps & { variant?: 'heading' | 'body' | 'caption'; color?: string }
@@ -18,5 +19,6 @@ export function AppText({
   style,
   ...props
 }: AppTextProps) {
+  useTheme();
   return <Text {...props} style={[variantStyles[variant], { color }, style]} />;
 }

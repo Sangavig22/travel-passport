@@ -77,9 +77,24 @@ function requestFromFetchCall(call: [RequestInfo | URL, RequestInit?]) {
       );
 }
 
-afterEach(() => {
+const activeQueries: Array<{ unsubscribe: () => void }> = [];
+
+function trackQuery<T extends { unsubscribe: () => void }>(query: T): T {
+  activeQueries.push(query);
+  return query;
+}
+
+beforeEach(() => {
+  // This suite does not render UI; avoid the preset's deferred animation frame
+  // timer surviving into the next test environment.
+  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 0);
+});
+
+afterEach(async () => {
+  activeQueries.splice(0).forEach(query => query.unsubscribe());
   store.dispatch(countriesApi.util.resetApiState());
   jest.restoreAllMocks();
+  await new Promise<void>(resolve => setTimeout(() => resolve(), 0));
 });
 
 describe('REST Countries v5 API adapter', () => {
@@ -88,6 +103,18 @@ describe('REST Countries v5 API adapter', () => {
       names: { common: 'Nauru' },
       codes: { alpha_3: 'NRU' },
     };
+    const arrayCurrencyCountry = parseV5CountryDetails(
+      v5Page([
+        {
+          ...norwayV5,
+          currencies: [{ code: 'NOK', name: 'Norwegian krone', symbol: 'kr' }],
+        },
+      ]),
+    );
+    expect(arrayCurrencyCountry.currencies).toEqual({
+      NOK: { name: 'Norwegian krone', symbol: 'kr' },
+    });
+
     const parsedPage = parseCountryPage(
       v5Page([minimalCountry], { total: 4, more: true }),
     );
@@ -128,11 +155,15 @@ describe('REST Countries v5 API adapter', () => {
         ),
       );
 
-    const countries = await store
-      .dispatch(countriesApi.endpoints.getCountries.initiate())
-      .unwrap();
+    const countries = await trackQuery(
+      store.dispatch(countriesApi.endpoints.getCountries.initiate()),
+    ).unwrap();
 
-    expect(countries.map(country => country.cca3)).toEqual(['NOR', 'SWE']);
+    expect(countries.countries.map(country => country.cca3)).toEqual([
+      'NOR',
+      'SWE',
+    ]);
+    expect(countries.total).toBe(2);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const firstRequest = requestFromFetchCall(fetchMock.mock.calls[0]);
     const secondRequest = requestFromFetchCall(fetchMock.mock.calls[1]);
@@ -147,9 +178,9 @@ describe('REST Countries v5 API adapter', () => {
     const fetchMock = jest
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(jsonResponse(v5Page([norwayV5])));
-    const country = await store
-      .dispatch(countriesApi.endpoints.getCountryByCode.initiate('NOR'))
-      .unwrap();
+    const country = await trackQuery(
+      store.dispatch(countriesApi.endpoints.getCountryByCode.initiate('NOR')),
+    ).unwrap();
 
     expect(requestFromFetchCall(fetchMock.mock.calls[0]).url).toContain(
       '/codes.alpha_3/NOR',
@@ -178,9 +209,9 @@ describe('REST Countries v5 API adapter', () => {
     const fetchMock = jest
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(jsonResponse(v5Page([norwayV5])));
-    await store
-      .dispatch(countriesApi.endpoints.getCountryByCode.initiate('NO'))
-      .unwrap();
+    await trackQuery(
+      store.dispatch(countriesApi.endpoints.getCountryByCode.initiate('NO')),
+    ).unwrap();
 
     expect(requestFromFetchCall(fetchMock.mock.calls[0]).url).toContain(
       '/codes.alpha_2/NO',
@@ -194,7 +225,9 @@ describe('REST Countries v5 API adapter', () => {
         jsonResponse({ errors: [{ code: 'auth.invalid_key' }] }, 401),
       );
     await expect(
-      store.dispatch(countriesApi.endpoints.getCountries.initiate()).unwrap(),
+      trackQuery(
+        store.dispatch(countriesApi.endpoints.getCountries.initiate()),
+      ).unwrap(),
     ).rejects.toMatchObject({ status: 401 });
   });
 
@@ -205,7 +238,9 @@ describe('REST Countries v5 API adapter', () => {
         jsonResponse({ errors: [{ code: 'server.unavailable' }] }, 500),
       );
     await expect(
-      store.dispatch(countriesApi.endpoints.getCountries.initiate()).unwrap(),
+      trackQuery(
+        store.dispatch(countriesApi.endpoints.getCountries.initiate()),
+      ).unwrap(),
     ).rejects.toMatchObject({ status: 500 });
   });
 });

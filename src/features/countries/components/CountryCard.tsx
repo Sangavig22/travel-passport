@@ -1,14 +1,22 @@
-import { memo, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Animated, Image, Pressable, StyleSheet, View } from 'react-native';
 import { AppIcon } from '../../../components/shared/AppIcon';
 import { AppText } from '../../../components/shared/AppText';
-import { colors, elevation, radius, spacing } from '../../../theme/tokens';
+import {
+  colors,
+  elevation,
+  radius,
+  spacing,
+  createThemedStyles,
+  baseColors,
+} from '../../../theme/tokens';
 import {
   formatPopulation,
   getCapital,
   getRegion,
 } from '../utils/countryFormatting';
 import type { Country } from '../types/country';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 type Props = {
   country: Country;
@@ -23,12 +31,36 @@ function CountryCardComponent({
   isFavourite = false,
   onToggleFavourite,
 }: Props) {
+  useTheme();
   const [imageFailed, setImageFailed] = useState(false);
+  const fade = useRef(new Animated.Value(0)).current;
+  const heartScale = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    Animated.timing(fade, {
+      toValue: 1,
+      duration: 240,
+      useNativeDriver: true,
+    }).start();
+  }, [fade]);
+  useEffect(() => {
+    Animated.sequence([
+      Animated.spring(heartScale, {
+        toValue: 1.22,
+        useNativeDriver: true,
+        speed: 30,
+      }),
+      Animated.spring(heartScale, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 24,
+      }),
+    ]).start();
+  }, [heartScale, isFavourite]);
   const flagUrl = country.flags.png;
   const showFlag = !!flagUrl && !imageFailed;
 
   return (
-    <View style={styles.card}>
+    <Animated.View style={[styles.card, { opacity: fade }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`View ${country.name.common}, ${getCapital(
@@ -105,75 +137,84 @@ function CountryCardComponent({
             pressed && styles.pressed,
           ]}
         >
-          <AppIcon
-            name="heart"
-            color={isFavourite ? colors.secondary : colors.textSecondary}
-            size={20}
-          />
+          <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+            <AppIcon
+              name="heart"
+              color={isFavourite ? colors.accent : colors.textSecondary}
+              size={20}
+            />
+          </Animated.View>
         </Pressable>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
 export const CountryCard = memo(CountryCardComponent);
 
-const styles = StyleSheet.create({
-  card: {
-    minHeight: 112,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.medium,
-    padding: spacing.small,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...elevation.card,
-  },
-  cardContent: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 110,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.medium,
-    padding: spacing.small,
-    borderRadius: radius.medium,
-  },
-  favouriteButton: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    marginRight: spacing.small,
-  },
-  favouriteSelected: { backgroundColor: colors.primarySoft },
-  pressed: { opacity: 0.86, transform: [{ scale: 0.99 }] },
-  flagFrame: {
-    width: 104,
-    height: 88,
-    borderRadius: radius.small,
-    overflow: 'hidden',
-    backgroundColor: colors.skeleton,
-  },
-  flag: { width: '100%', height: '100%' },
-  flagFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  details: { flex: 1, minWidth: 0, gap: 5 },
-  countryName: { fontSize: 17, fontWeight: '700' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { flexShrink: 1, fontSize: 13 },
-  tagRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
-  regionTag: {
-    flexShrink: 1,
-    overflow: 'hidden',
-    color: colors.primary,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  population: { flexShrink: 1, fontSize: 11 },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    card: {
+      minHeight: 112,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: baseColors.surface,
+      borderRadius: radius.medium,
+      padding: spacing.small,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+      ...elevation.card,
+    },
+    cardContent: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: 110,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.medium,
+      padding: spacing.small,
+      borderRadius: radius.medium,
+    },
+    favouriteButton: {
+      minWidth: 48,
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.pill,
+      marginRight: spacing.small,
+    },
+    favouriteSelected: { backgroundColor: baseColors.primarySoft },
+    pressed: { opacity: 0.86, transform: [{ scale: 0.99 }] },
+    flagFrame: {
+      width: 104,
+      height: 88,
+      borderRadius: radius.small,
+      overflow: 'hidden',
+      backgroundColor: baseColors.skeleton,
+    },
+    flag: { width: '100%', height: '100%' },
+    flagFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    details: { flex: 1, minWidth: 0, gap: 5 },
+    countryName: { fontSize: 17, fontWeight: '700' },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    metaText: { flexShrink: 1, fontSize: 13 },
+    tagRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 2,
+    },
+    regionTag: {
+      flexShrink: 1,
+      overflow: 'hidden',
+      color: baseColors.primary,
+      backgroundColor: baseColors.primarySoft,
+      borderRadius: radius.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    population: { flexShrink: 1, fontSize: 11 },
+  }),
+);

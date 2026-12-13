@@ -1,5 +1,10 @@
 import { StyleSheet, View } from 'react-native';
-import { colors, radius, spacing } from '../../../theme/tokens';
+import {
+  radius,
+  spacing,
+  createThemedStyles,
+  baseColors,
+} from '../../../theme/tokens';
 
 export function CountryCardSkeleton() {
   return (
@@ -14,31 +19,33 @@ export function CountryCardSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    minHeight: 112,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.medium,
-    padding: spacing.small,
-    gap: spacing.medium,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  flag: {
-    width: 104,
-    height: 88,
-    borderRadius: radius.small,
-    backgroundColor: colors.skeleton,
-  },
-  lines: { flex: 1, gap: 9 },
-  line: {
-    height: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.skeleton,
-  },
-  title: { width: '72%', height: 14 },
-  subtitle: { width: '54%' },
-  tag: { width: '42%' },
-});
+const styles = createThemedStyles(
+  StyleSheet.create({
+    card: {
+      minHeight: 112,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: baseColors.surface,
+      borderRadius: radius.medium,
+      padding: spacing.small,
+      gap: spacing.medium,
+      borderWidth: 1,
+      borderColor: baseColors.border,
+    },
+    flag: {
+      width: 104,
+      height: 88,
+      borderRadius: radius.small,
+      backgroundColor: baseColors.skeleton,
+    },
+    lines: { flex: 1, gap: 9 },
+    line: {
+      height: 10,
+      borderRadius: radius.pill,
+      backgroundColor: baseColors.skeleton,
+    },
+    title: { width: '72%', height: 14 },
+    subtitle: { width: '54%' },
+    tag: { width: '42%' },
+  }),
+);

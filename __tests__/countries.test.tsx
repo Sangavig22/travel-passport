@@ -15,6 +15,7 @@ import {
 import { DiscoverScreen } from '../src/features/countries/screens/DiscoverScreen';
 import { CountryDetailsScreen } from '../src/features/countries/screens/CountryDetailsScreen';
 import { FavouritesScreen } from '../src/features/favourites/screens/FavouritesScreen';
+import { PassportScreen } from '../src/features/visited/screens/PassportScreen';
 import type { Country } from '../src/features/countries/types/country';
 import type { CountryRegion } from '../src/features/countries/types/region';
 import { useDebouncedValue } from '../src/features/countries/hooks/useDebouncedValue';
@@ -32,6 +33,9 @@ import { filterCountries } from '../src/features/countries/utils/filterCountries
 import favouritesReducer, {
   hydrateFavourites,
 } from '../src/features/favourites/state/favouritesSlice';
+import visitedReducer, {
+  hydrateVisitedCountries,
+} from '../src/features/visited/state/visitedSlice';
 
 const mockNavigate = jest.fn();
 
@@ -320,7 +324,9 @@ describe('country discovery UI', () => {
   });
 
   test('toggles a Discover favourite without opening country details', () => {
-    query.mockReturnValue(queryResult({ data: [norway] }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: [norway], total: 1 } }),
+    );
     const testStore = createFavouritesStore();
     const rendered = render(
       <Provider store={testStore}>
@@ -343,7 +349,7 @@ describe('country discovery UI', () => {
   });
 
   test('shows an empty state when the successful response has no countries', () => {
-    query.mockReturnValue(queryResult({ data: [] }));
+    query.mockReturnValue(queryResult({ data: { countries: [], total: 0 } }));
     const { getByText, getByRole } = renderDiscoverScreen();
     expect(getByText('No places to show just yet')).toBeTruthy();
     expect(
@@ -360,7 +366,9 @@ describe('country discovery UI', () => {
     );
     expect(refetch).toHaveBeenCalledTimes(1);
 
-    query.mockReturnValue(queryResult({ data: [norway] }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: [norway], total: 1 } }),
+    );
     const successScreen = renderDiscoverScreen();
     expect(successScreen.getByText('1 country to get to know')).toBeTruthy();
     fireEvent.press(successScreen.getByRole('button', { name: /View Norway/ }));
@@ -370,7 +378,9 @@ describe('country discovery UI', () => {
   });
 
   test('search clear and Clear filters reset the input and selected region', () => {
-    query.mockReturnValue(queryResult({ data: discoveryCountries }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: discoveryCountries, total: 8 } }),
+    );
     const { getByLabelText, getByRole, getByText, getAllByRole } =
       renderDiscoverScreen();
     const search = getByLabelText('Search country names');
@@ -391,7 +401,9 @@ describe('country discovery UI', () => {
   });
 
   test('applies search and region together, then clears both filters', () => {
-    query.mockReturnValue(queryResult({ data: discoveryCountries }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: discoveryCountries, total: 8 } }),
+    );
     const { getByLabelText, getByRole, getByText, queryByText, getAllByRole } =
       renderDiscoverScreen();
     fireEvent.changeText(getByLabelText('Search country names'), 'Sri Lanka');
@@ -465,6 +477,88 @@ describe('country details screen', () => {
   });
 });
 
+describe('my travel passport screen', () => {
+  test('shows visited countries and progress without duplicating favourites', () => {
+    query.mockReturnValue(
+      queryResult({ data: { countries: discoveryCountries, total: 254 } }),
+    );
+    const testStore = createFavouritesStore(['FRA'], ['LKA']);
+    const { getByText, getAllByText, getByRole, getByTestId, queryByText } =
+      render(
+        <Provider store={testStore}>
+          <PassportScreen />
+        </Provider>,
+      );
+
+    expect(getByText('Countries visited')).toBeTruthy();
+    expect(getByText('Favourites')).toBeTruthy();
+    expect(getByTestId('passport-count-summary')).toBeTruthy();
+    expect(getAllByText('1')).toHaveLength(2);
+    expect(queryByText('Saved favourites')).toBeNull();
+    expect(getByText('Sri Lanka')).toBeTruthy();
+    expect(queryByText('France')).toBeNull();
+    expect(testStore.getState().favourites.countryCodes).toEqual(['FRA']);
+    expect(getByText('1 of 254 countries')).toBeTruthy();
+    expect(getByText('0.4%')).toBeTruthy();
+
+    fireEvent.press(getByRole('button', { name: 'View Sri Lanka details' }));
+    expect(mockNavigate).toHaveBeenCalledWith('CountryDetails', {
+      countryCode: 'LKA',
+    });
+
+    fireEvent.press(
+      getByRole('button', { name: 'Unmark Sri Lanka as visited' }),
+    );
+    expect(queryByText('Sri Lanka')).toBeNull();
+    expect(testStore.getState().favourites.countryCodes).toEqual(['FRA']);
+    expect(
+      getByText('Countries you mark as visited will appear here.'),
+    ).toBeTruthy();
+
+    fireEvent.press(getByRole('button', { name: 'Explore countries' }));
+    expect(mockNavigate).toHaveBeenCalledWith('Discover');
+  });
+
+  test('keeps saved counts and offers retry when the catalogue fails', () => {
+    const refetch = jest.fn();
+    query.mockReturnValue(queryResult({ isError: true, refetch }));
+    const { getByText, getByRole, queryByText } = renderWithFavourites(
+      <PassportScreen />,
+      ['FRA'],
+      ['LKA'],
+    );
+
+    expect(
+      getByText(
+        'Your saved counts are intact. Country names will appear when the catalogue is available.',
+      ),
+    ).toBeTruthy();
+    expect(
+      queryByText('Countries you mark as visited will appear here.'),
+    ).toBeNull();
+    fireEvent.press(
+      getByRole('button', { name: 'Retry loading passport countries' }),
+    );
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+  test('marks a country visited from its detail screen', () => {
+    detailsQuery.mockReturnValue(queryResult({ data: norway }));
+    const testStore = createFavouritesStore();
+    const props = {
+      route: { params: { countryCode: 'NOR' } } as never,
+      navigation: { setOptions: jest.fn() } as never,
+    };
+    const { getByRole } = render(
+      <Provider store={testStore}>
+        <CountryDetailsScreen {...props} />
+      </Provider>,
+    );
+
+    fireEvent.press(getByRole('button', { name: 'Mark country as visited' }));
+    expect(testStore.getState().visited.countryCodes).toEqual(['NOR']);
+  });
+});
+
 describe('favourites screen', () => {
   test('shows the empty state and links back to Discover', () => {
     const { getByText, getByRole } = renderWithFavourites(<FavouritesScreen />);
@@ -475,7 +569,9 @@ describe('favourites screen', () => {
   });
 
   test('looks up saved countries and allows opening and removing them', () => {
-    query.mockReturnValue(queryResult({ data: [norway] }));
+    query.mockReturnValue(
+      queryResult({ data: { countries: [norway], total: 1 } }),
+    );
     const { getByText, getByRole } = renderWithFavourites(
       <FavouritesScreen />,
       ['NOR'],
@@ -491,18 +587,49 @@ describe('favourites screen', () => {
     );
     expect(getByText('Your passport is waiting!')).toBeTruthy();
   });
+
+  test('renders each saved country once and removal preserves visited status', () => {
+    query.mockReturnValue(
+      queryResult({ data: { countries: [norway], total: 1 } }),
+    );
+    const testStore = createFavouritesStore(['NOR', 'NOR'], ['NOR']);
+    const { getAllByText, getByRole } = render(
+      <Provider store={testStore}>
+        <FavouritesScreen />
+      </Provider>,
+    );
+
+    expect(getAllByText('Norway')).toHaveLength(1);
+    fireEvent.press(
+      getByRole('button', { name: 'Remove Norway from favourites' }),
+    );
+    expect(testStore.getState().favourites.countryCodes).toEqual([]);
+    expect(testStore.getState().visited.countryCodes).toEqual(['NOR']);
+  });
 });
 
-function createFavouritesStore(codes: string[] = []) {
+function createFavouritesStore(
+  codes: string[] = [],
+  visitedCodes: string[] = [],
+) {
   const testStore = configureStore({
-    reducer: { favourites: favouritesReducer },
+    reducer: { favourites: favouritesReducer, visited: visitedReducer },
   });
   testStore.dispatch(hydrateFavourites.fulfilled(codes, 'test', undefined));
+  testStore.dispatch(
+    hydrateVisitedCountries.fulfilled(visitedCodes, 'test', undefined),
+  );
   return testStore;
 }
 
-function renderWithFavourites(node: ReactElement, codes: string[] = []) {
+function renderWithFavourites(
+  node: ReactElement,
+  codes: string[] = [],
+  visitedCodes: string[] = [],
+) {
   return render(
-    <Provider store={createFavouritesStore(codes)}>{node}</Provider>,
+    <Provider store={createFavouritesStore(codes, visitedCodes)}>
+      {node}
+    </Provider>,
   );
 }
