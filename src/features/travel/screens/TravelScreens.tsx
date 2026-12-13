@@ -623,6 +623,7 @@ export function TravelJournalScreen({ route }: JournalProps) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Edit memory from ${entry.visitedDate}`}
+                style={styles.entryActionButton}
                 onPress={() => editEntry(entry)}
               >
                 <AppText style={styles.sourceText}>Edit</AppText>
@@ -630,6 +631,7 @@ export function TravelJournalScreen({ route }: JournalProps) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Delete memory from ${entry.visitedDate}`}
+                style={styles.entryActionButton}
                 onPress={() => confirmDelete(entry)}
               >
                 <AppText style={styles.deleteText}>Delete</AppText>
@@ -716,7 +718,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginTop: 3,
-    minHeight: 36,
+    minHeight: 48,
   },
   sourceText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   dataSource: { color: colors.textSecondary, fontSize: 12, marginTop: 3 },
@@ -806,7 +808,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.small,
   },
   cancelButton: {
-    minHeight: 46,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -824,6 +826,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  entryActionButton: {
+    minWidth: 48,
+    minHeight: 48,
+    justifyContent: 'center',
   },
   entryActions: {
     flexDirection: 'row',
