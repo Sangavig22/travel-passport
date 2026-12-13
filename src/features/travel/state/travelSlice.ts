@@ -59,6 +59,13 @@ const travelSlice = createSlice({
         : [...current, action.payload.taskId];
       state.persistenceError = null;
     },
+    checklistReset(state, action: PayloadAction<string>) {
+      if (!state.isHydrated) return;
+      const countryCode = action.payload.trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(countryCode)) return;
+      delete state.completedTasks[countryCode];
+      state.persistenceError = null;
+    },
     journalEntrySaved(state, action: PayloadAction<JournalEntry>) {
       if (!state.isHydrated) return;
       const entry = action.payload;
@@ -109,6 +116,7 @@ const travelSlice = createSlice({
 
 export const {
   checklistTaskToggled,
+  checklistReset,
   journalEntrySaved,
   journalEntryDeleted,
   travelDataPersisted,

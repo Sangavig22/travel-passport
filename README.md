@@ -46,4 +46,4 @@ Android build: `cd android && gradlew.bat assembleDebug` on Windows.
 
 ## Data notes
 
-Country essentials come from REST Countries v5. Attractions and cultural notes are a small curated set for Japan, with source links in the app and the source register at [`docs/TRAVEL_CONTENT_SOURCES.md`](docs/TRAVEL_CONTENT_SOURCES.md). The app does not supply visa, safety, weather, current restriction, transport-price, or review data.
+Country essentials come from REST Countries v5. Attractions and culture screens search country-specific Wikipedia pages through Wikimedia's REST API and show Commons images only when author and license metadata are available. Results must mention the selected country in their page text, and the app keeps the verified Japan notes as a fallback. Image and article attribution appear in the app and the source register at [`docs/TRAVEL_CONTENT_SOURCES.md`](docs/TRAVEL_CONTENT_SOURCES.md). The app does not supply visa, safety, weather, current restriction, transport-price, or review data.

@@ -13,6 +13,7 @@ import favouritesReducer, {
 } from '../features/favourites/state/favouritesSlice';
 import { saveFavourites } from '../features/favourites/services/favouritesStorage';
 import { countriesApi } from '../features/countries/api/countriesApi';
+import { travelContentApi } from '../features/travel/api/travelContentApi';
 import visitedReducer, {
   visitedCountryAdded,
   visitedCountryRemoved,
@@ -21,6 +22,7 @@ import visitedReducer, {
 } from '../features/visited/state/visitedSlice';
 import { saveVisitedCountries } from '../features/visited/services/visitedStorage';
 import travelReducer, {
+  checklistReset,
   checklistTaskToggled,
   journalEntrySaved,
   journalEntryDeleted,
@@ -35,6 +37,7 @@ const rootReducer = combineReducers({
   visited: visitedReducer,
   travel: travelReducer,
   [countriesApi.reducerPath]: countriesApi.reducer,
+  [travelContentApi.reducerPath]: travelContentApi.reducer,
 });
 
 export type RootState = ReturnType<typeof rootReducer>;
@@ -86,6 +89,7 @@ const travelPersistence = createListenerMiddleware<RootState>();
 travelPersistence.startListening({
   matcher: isAnyOf(
     checklistTaskToggled,
+    checklistReset,
     journalEntrySaved,
     journalEntryDeleted,
   ),
@@ -108,6 +112,7 @@ export const store = configureStore({
   middleware: getDefaultMiddleware =>
     getDefaultMiddleware().concat(
       countriesApi.middleware,
+      travelContentApi.middleware,
       favouritesPersistence.middleware,
       visitedPersistence.middleware,
       travelPersistence.middleware,

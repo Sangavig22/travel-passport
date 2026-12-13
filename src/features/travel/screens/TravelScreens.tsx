@@ -23,9 +23,15 @@ import {
   curatedCulture,
   curatedTravelInfo,
   travelChecklist,
+  type CuratedAttraction,
   type CuratedFact,
 } from '../content/curatedCountryContent';
 import {
+  useGetCountryTravelContentQuery,
+  type WikimediaCard as WikimediaTravelCard,
+} from '../api/travelContentApi';
+import {
+  checklistReset,
   checklistTaskToggled,
   journalEntryDeleted,
   journalEntrySaved,
@@ -172,8 +178,212 @@ function FactCard({
   );
 }
 
+function AttractionCard({ fact }: { fact: CuratedAttraction }) {
+  const [expanded, setExpanded] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  return (
+    <View style={styles.attractionCard}>
+      <View style={styles.attractionImageFrame}>
+        {!imageFailed ? (
+          <Image
+            source={{ uri: fact.imageUrl }}
+            onError={() => setImageFailed(true)}
+            accessibilityLabel={`${fact.title}, ${fact.location}`}
+            style={styles.attractionImage}
+          />
+        ) : (
+          <View style={styles.attractionImageFallback}>
+            <AppIcon name="map-pin" color={colors.primary} size={36} />
+            <AppText color={colors.textSecondary}>Photo unavailable</AppText>
+          </View>
+        )}
+        <View style={styles.categoryPill}>
+          <AppText style={styles.categoryText}>{fact.category}</AppText>
+        </View>
+      </View>
+      <View style={styles.attractionCopy}>
+        <AppText style={styles.attractionLocation}>{fact.location}</AppText>
+        <AppText style={styles.attractionTitle}>{fact.title}</AppText>
+        <AppText color={colors.textSecondary} style={styles.cardDescription}>
+          {fact.description}
+        </AppText>
+        <View style={styles.famousNote}>
+          <AppIcon name="star" color={colors.secondary} size={17} />
+          <AppText style={styles.famousText}>{fact.whyFamous}</AppText>
+        </View>
+        {expanded && (
+          <AppText color={colors.textSecondary} style={styles.cardDescription}>
+            {fact.additionalInfo}
+          </AppText>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${expanded ? 'Hide' : 'Show'} details for ${
+            fact.title
+          }`}
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded(value => !value)}
+          style={styles.detailsButton}
+        >
+          <AppText style={styles.detailsLabel}>
+            {expanded ? 'Show less' : 'More details'}
+          </AppText>
+          <AppIcon
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            color={colors.primary}
+            size={17}
+          />
+        </Pressable>
+        <SourceLink fact={fact} />
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Photo by ${fact.imageAuthor}, ${fact.imageLicense}`}
+          onPress={() =>
+            Linking.openURL(fact.imageSourceUrl).catch(() => undefined)
+          }
+          style={styles.photoCredit}
+        >
+          <AppText color={colors.textSecondary} style={styles.photoCreditText}>
+            Photo: {fact.imageAuthor} Â· {fact.imageLicense} Â· Wikimedia
+            Commons
+          </AppText>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function WikimediaCardView({ item }: { item: WikimediaTravelCard }) {
+  const [expanded, setExpanded] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  return (
+    <View style={styles.attractionCard}>
+      <View style={styles.attractionImageFrame}>
+        {item.imageUrl && !imageFailed ? (
+          <Image
+            source={{ uri: item.imageUrl }}
+            onError={() => setImageFailed(true)}
+            accessibilityLabel={`Image for ${item.title}`}
+            style={styles.attractionImage}
+          />
+        ) : (
+          <View style={styles.attractionImageFallback}>
+            <AppIcon name="globe" color={colors.primary} size={34} />
+            <AppText color={colors.textSecondary}>
+              No licensed image available
+            </AppText>
+          </View>
+        )}
+        <View style={styles.categoryPill}>
+          <AppText style={styles.categoryText}>{item.countryName}</AppText>
+        </View>
+      </View>
+      <View style={styles.attractionCopy}>
+        <AppText style={styles.attractionLocation}>{item.countryName}</AppText>
+        <AppText style={styles.attractionTitle}>{item.title}</AppText>
+        <AppText color={colors.textSecondary} style={styles.cardDescription}>
+          {expanded || item.description.length <= 180
+            ? item.description || 'No summary is available for this article.'
+            : `${item.description.slice(0, 177).trimEnd()}...`}
+        </AppText>
+        {item.description.length > 180 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${
+              expanded ? 'Show less' : 'Read more about'
+            } ${item.title}`}
+            onPress={() => setExpanded(value => !value)}
+            style={styles.detailsButton}
+          >
+            <AppText style={styles.detailsLabel}>
+              {expanded ? 'Show less' : 'Read more'}
+            </AppText>
+            <AppIcon
+              name={expanded ? 'chevron-up' : 'chevron-down'}
+              color={colors.primary}
+              size={17}
+            />
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Read ${item.title} on Wikipedia`}
+          onPress={() =>
+            Linking.openURL(item.articleUrl).catch(() => undefined)
+          }
+          style={styles.sourceLink}
+        >
+          <AppIcon name="external-link" size={14} color={colors.primary} />
+          <AppText style={styles.sourceText}>Read source article</AppText>
+        </Pressable>
+        {item.imageUrl &&
+        item.imageSourceUrl &&
+        item.imageAuthor &&
+        item.imageLicense ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Image by ${item.imageAuthor}, ${item.imageLicense}`}
+            onPress={() =>
+              Linking.openURL(item.imageSourceUrl!).catch(() => undefined)
+            }
+            style={styles.photoCredit}
+          >
+            <AppText
+              color={colors.textSecondary}
+              style={styles.photoCreditText}
+            >
+              Image: {item.imageAuthor} Â· {item.imageLicense}
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function ContentSkeleton() {
+  return (
+    <View
+      accessibilityLabel="Loading travel discovery"
+      accessibilityRole="progressbar"
+    >
+      {[0, 1, 2].map(index => (
+        <View key={index} style={styles.skeletonCard}>
+          <View style={styles.skeletonImage} />
+          <View style={styles.skeletonTitle} />
+          <View style={styles.skeletonLine} />
+          <View style={[styles.skeletonLine, styles.skeletonShortLine]} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function SectionTitle({ children }: { children: ReactNode }) {
   return <AppText style={styles.sectionTitle}>{children}</AppText>;
+}
+
+function EssentialCard({
+  icon,
+  label,
+  value,
+}: {
+  icon: 'map-pin' | 'dollar-sign' | 'message-circle';
+  label: string;
+  value: string;
+}) {
+  return (
+    <View style={styles.essentialCard}>
+      <View style={styles.essentialIcon}>
+        <AppIcon name={icon} color={colors.primary} size={18} />
+      </View>
+      <AppText style={styles.essentialLabel}>{label}</AppText>
+      <AppText color={colors.textSecondary} style={styles.essentialValue}>
+        {value}
+      </AppText>
+    </View>
+  );
 }
 
 export function AttractionsScreen({ route }: AttractionsProps) {
@@ -182,6 +392,13 @@ export function AttractionsScreen({ route }: AttractionsProps) {
     isLoading,
     refetch,
   } = useCountry(route.params.countryCode);
+  const dynamicQuery = useGetCountryTravelContentQuery(
+    {
+      countryCode: country?.cca3 ?? route.params.countryCode,
+      countryName: country?.name.common ?? '',
+    },
+    { skip: !country },
+  );
   if (!country)
     return (
       <CountryUnavailable
@@ -192,30 +409,53 @@ export function AttractionsScreen({ route }: AttractionsProps) {
         }}
       />
     );
-  const attractions = curatedAttractions[country.cca3] ?? [];
+  const curated = curatedAttractions[country.cca3] ?? [];
+  const dynamicAttractions = dynamicQuery.data?.attractions ?? [];
+  const showCuratedFallback =
+    dynamicAttractions.length === 0 && curated.length > 0;
   return (
     <Page
       title="Attractions & places"
       subtitle="Explore a few places with information from published tourism and heritage sources."
       country={country}
     >
-      {attractions.length ? (
-        attractions.map(item => (
-          <FactCard
-            key={item.title}
-            fact={item}
-            icon={item.icon === 'home' ? 'book-open' : 'map-pin'}
-          />
+      <SectionTitle>Popular attractions</SectionTitle>
+      {dynamicQuery.isLoading && !dynamicQuery.data ? (
+        <ContentSkeleton />
+      ) : dynamicQuery.isError && !dynamicQuery.data && !curated.length ? (
+        <View style={styles.notice}>
+          <AppIcon name="cloud-off" color={colors.primary} size={24} />
+          <AppText style={styles.noticeTitle}>Attractions unavailable</AppText>
+          <AppText color={colors.textSecondary}>
+            We could not retrieve country-specific pages. Check your connection
+            and retry.
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading attractions"
+            onPress={dynamicQuery.refetch}
+            style={styles.retry}
+          >
+            <AppText color={colors.surface} style={styles.buttonLabel}>
+              Try again
+            </AppText>
+          </Pressable>
+        </View>
+      ) : dynamicAttractions.length ? (
+        dynamicAttractions.map(item => (
+          <WikimediaCardView key={item.id} item={item} />
         ))
+      ) : showCuratedFallback ? (
+        curated.map(item => <AttractionCard key={item.title} fact={item} />)
       ) : (
         <View style={styles.notice}>
           <AppIcon name="compass" color={colors.primary} size={21} />
           <AppText style={styles.noticeTitle}>
-            More place guides are coming soon
+            No reliable attraction pages found
           </AppText>
           <AppText color={colors.textSecondary}>
-            We do not have a verified attractions guide for{' '}
-            {country.name.common} yet. No places have been generated for this
+            Wikipedia did not return pages that could be verified for{' '}
+            {country.name.common}. No places have been generated for this
             country.
           </AppText>
         </View>
@@ -230,6 +470,13 @@ export function CultureScreen({ route }: CultureProps) {
     isLoading,
     refetch,
   } = useCountry(route.params.countryCode);
+  const dynamicQuery = useGetCountryTravelContentQuery(
+    {
+      countryCode: country?.cca3 ?? route.params.countryCode,
+      countryName: country?.name.common ?? '',
+    },
+    { skip: !country },
+  );
   if (!country)
     return (
       <CountryUnavailable
@@ -263,6 +510,51 @@ export function CultureScreen({ route }: CultureProps) {
           Source: REST Countries profile
         </AppText>
       </View>
+      <SectionTitle>Culture & heritage</SectionTitle>
+      {dynamicQuery.isLoading && !dynamicQuery.data ? (
+        <ContentSkeleton />
+      ) : dynamicQuery.isError && !dynamicQuery.data ? (
+        <View style={styles.notice}>
+          <AppText style={styles.noticeTitle}>
+            Culture pages unavailable
+          </AppText>
+          <AppText color={colors.textSecondary}>
+            We could not retrieve country-specific pages. Retry when connected.
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading culture pages"
+            onPress={dynamicQuery.refetch}
+            style={styles.retry}
+          >
+            <AppText color={colors.surface} style={styles.buttonLabel}>
+              Try again
+            </AppText>
+          </Pressable>
+        </View>
+      ) : dynamicQuery.data?.culture.length ? (
+        dynamicQuery.data.culture.map(item => (
+          <WikimediaCardView key={item.id} item={item} />
+        ))
+      ) : culture ? (
+        <View style={styles.notice}>
+          <AppText color={colors.textSecondary}>
+            No country-specific Wikimedia pages passed the relevance check.
+            Showing verified Japan notes below.
+          </AppText>
+        </View>
+      ) : (
+        <View style={styles.notice}>
+          <AppIcon name="book-open" color={colors.primary} size={21} />
+          <AppText style={styles.noticeTitle}>
+            No reliable culture pages found
+          </AppText>
+          <AppText color={colors.textSecondary}>
+            We could not verify country-specific culture pages for{' '}
+            {country.name.common}. No cultural facts have been generated.
+          </AppText>
+        </View>
+      )}
       {culture ? (
         <>
           <SectionTitle>Traditional food & cuisine</SectionTitle>
@@ -273,7 +565,7 @@ export function CultureScreen({ route }: CultureProps) {
           {culture.festivals.map(fact => (
             <FactCard key={fact.title} fact={fact} icon="calendar" />
           ))}
-          <SectionTitle>Culture & heritage</SectionTitle>
+          <SectionTitle>Curated heritage notes</SectionTitle>
           {culture.heritage.map(fact => (
             <FactCard key={fact.title} fact={fact} />
           ))}
@@ -282,19 +574,7 @@ export function CultureScreen({ route }: CultureProps) {
             country’s cultures or communities.
           </AppText>
         </>
-      ) : (
-        <View style={styles.notice}>
-          <AppIcon name="book-open" color={colors.primary} size={21} />
-          <AppText style={styles.noticeTitle}>
-            Curated notes are coming soon
-          </AppText>
-          <AppText color={colors.textSecondary}>
-            We do not have source-checked food, festival, or heritage notes for{' '}
-            {country.name.common} yet. The country’s available language data is
-            shown above.
-          </AppText>
-        </View>
-      )}
+      ) : null}
     </Page>
   );
 }
@@ -322,6 +602,11 @@ export function TravelGuideScreen({ route }: GuideProps) {
       EMPTY_COMPLETED_TASKS,
   );
   const completedCount = completed.length;
+  const remainingCount = Math.max(0, travelChecklist.length - completedCount);
+  const checklistProgress = Math.min(
+    100,
+    Math.round((completedCount / travelChecklist.length) * 100),
+  );
   const persistenceError = useAppSelector(
     state => state.travel.persistenceError,
   );
@@ -345,27 +630,72 @@ export function TravelGuideScreen({ route }: GuideProps) {
       country={country}
     >
       <SectionTitle>Country essentials</SectionTitle>
-      <View style={styles.factCard}>
-        <AppText style={styles.cardTitle}>Currency</AppText>
-        <AppText color={colors.textSecondary}>
-          {currencySummary(country)}
-        </AppText>
-        <AppText style={styles.cardTitle}>Languages</AppText>
-        <AppText color={colors.textSecondary}>{languageSummary}</AppText>
-        <AppText style={styles.cardTitle}>Capital</AppText>
-        <AppText color={colors.textSecondary}>
-          {country.capital?.join(', ') ||
-            'Capital data is not available in the country profile.'}
-        </AppText>
-        <AppText style={styles.dataSource}>
-          Source: REST Countries profile
-        </AppText>
+      <View style={styles.essentialsGrid}>
+        <EssentialCard
+          icon="map-pin"
+          label="Capital"
+          value={
+            country.capital?.join(', ') || 'Not available in country profile'
+          }
+        />
+        <EssentialCard
+          icon="dollar-sign"
+          label="Currency"
+          value={currencySummary(country)}
+        />
+        <EssentialCard
+          icon="message-circle"
+          label="Languages"
+          value={languageSummary}
+        />
       </View>
-      <SectionTitle>Trip preparation checklist</SectionTitle>
-      <AppText color={colors.textSecondary} style={styles.progressText}>
-        {completedCount} of {travelChecklist.length} complete · saved on this
-        device
+      <AppText style={styles.dataSource}>
+        Source: REST Countries profile
       </AppText>
+      <SectionTitle>Trip preparation checklist</SectionTitle>
+      <View style={styles.checklistSummary}>
+        <AppText color={colors.textSecondary} style={styles.progressText}>
+          {completedCount} done · {remainingCount} remaining · saved on this
+          device
+        </AppText>
+        <AppText style={styles.checklistPercent}>{checklistProgress}%</AppText>
+      </View>
+      <View
+        accessibilityLabel="Checklist completion progress"
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: 100, now: checklistProgress }}
+        style={styles.checklistProgressTrack}
+      >
+        <View
+          style={[
+            styles.checklistProgressFill,
+            { width: `${checklistProgress}%` },
+          ]}
+        />
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Reset travel checklist"
+        disabled={!completedCount}
+        onPress={() =>
+          Alert.alert(
+            'Reset this checklist?',
+            `Clear completed preparation items for ${country.name.common}?`,
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Reset',
+                style: 'destructive',
+                onPress: () => dispatch(checklistReset(country.cca3)),
+              },
+            ],
+          )
+        }
+        style={[styles.resetButton, !completedCount && styles.disabledButton]}
+      >
+        <AppIcon name="rotate-ccw" color={colors.primary} size={16} />
+        <AppText style={styles.resetLabel}>Reset checklist</AppText>
+      </Pressable>
       <View style={styles.checklist}>
         {travelChecklist.map(task => {
           const checked = completed.includes(task.id);
@@ -446,7 +776,12 @@ export function TravelJournalScreen({ route }: JournalProps) {
   );
   const countryCode = route.params.countryCode.toUpperCase();
   const countryEntries = useMemo(
-    () => entries.filter(entry => entry.countryCode === countryCode),
+    () =>
+      entries
+        .filter(entry => entry.countryCode === countryCode)
+        .sort((left, right) =>
+          right.visitedDate.localeCompare(left.visitedDate),
+        ),
     [entries, countryCode],
   );
   const [note, setNote] = useState('');
@@ -608,10 +943,35 @@ export function TravelJournalScreen({ route }: JournalProps) {
         countryEntries.map(entry => (
           <View key={entry.id} style={styles.entryCard}>
             <View style={styles.entryHeading}>
-              <AppText style={styles.cardTitle}>{entry.visitedDate}</AppText>
-              <AppText color={colors.secondary}>
-                {'★'.repeat(entry.rating)}
-              </AppText>
+              <View style={styles.entryCountry}>
+                {country.flags.png ? (
+                  <Image
+                    source={{ uri: country.flags.png }}
+                    accessibilityLabel={
+                      country.flags.alt || `Flag of ${country.name.common}`
+                    }
+                    style={styles.entryFlag}
+                  />
+                ) : null}
+                <View>
+                  <AppText style={styles.cardTitle}>
+                    {country.name.common}
+                  </AppText>
+                  <AppText
+                    color={colors.textSecondary}
+                    style={styles.entryDate}
+                  >
+                    {entry.visitedDate}
+                  </AppText>
+                </View>
+              </View>
+              <View
+                accessibilityLabel={`Rating ${entry.rating} out of 5`}
+                style={styles.entryRating}
+              >
+                <AppIcon name="star" size={16} color={colors.secondary} />
+                <AppText style={styles.ratingValue}>{entry.rating}/5</AppText>
+              </View>
             </View>
             <AppText
               color={colors.textSecondary}
@@ -640,10 +1000,14 @@ export function TravelJournalScreen({ route }: JournalProps) {
           </View>
         ))
       ) : (
-        <View style={styles.notice}>
+        <View style={styles.journalEmpty}>
+          <View style={styles.journalEmptyIcon}>
+            <AppIcon name="book-open" color={colors.primary} size={28} />
+          </View>
+          <AppText style={styles.noticeTitle}>Your story starts here</AppText>
           <AppText color={colors.textSecondary}>
-            No memories yet for {country.name.common}. Your notes stay private
-            on this device.
+            Add your first {country.name.common} memory above. Your entries stay
+            private on this device.
           </AppText>
         </View>
       )}
@@ -703,6 +1067,118 @@ const styles = StyleSheet.create({
     gap: spacing.small,
     ...elevation.card,
   },
+  attractionCard: {
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.medium,
+    marginBottom: spacing.medium,
+    ...elevation.card,
+  },
+  attractionImageFrame: {
+    height: 190,
+    backgroundColor: colors.primarySoft,
+  },
+  attractionImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  attractionImageFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.small,
+  },
+  categoryPill: {
+    position: 'absolute',
+    left: spacing.small,
+    bottom: spacing.small,
+    paddingHorizontal: spacing.small,
+    minHeight: 30,
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+  },
+  categoryText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  attractionCopy: { padding: spacing.medium, gap: spacing.small },
+  attractionLocation: {
+    color: colors.secondary,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  attractionTitle: {
+    color: colors.textPrimary,
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '700',
+  },
+  famousNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.small,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.small,
+    padding: spacing.small,
+  },
+  famousText: {
+    flex: 1,
+    color: colors.textPrimary,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  detailsButton: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  detailsLabel: { color: colors.primary, fontWeight: '700' },
+  photoCredit: { minHeight: 36, justifyContent: 'center' },
+  photoCreditText: { fontSize: 11, lineHeight: 15 },
+  skeletonCard: {
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderRadius: radius.medium,
+    marginBottom: spacing.medium,
+    paddingBottom: spacing.medium,
+  },
+  skeletonImage: { height: 165, backgroundColor: colors.skeleton },
+  skeletonTitle: {
+    height: 19,
+    width: '62%',
+    margin: spacing.medium,
+    backgroundColor: colors.skeleton,
+    borderRadius: radius.small,
+  },
+  skeletonLine: {
+    height: 12,
+    width: '86%',
+    marginHorizontal: spacing.medium,
+    marginBottom: spacing.small,
+    backgroundColor: colors.skeleton,
+    borderRadius: radius.pill,
+  },
+  skeletonShortLine: { width: '52%' },
+  essentialsGrid: { gap: spacing.small },
+  essentialCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.medium,
+    padding: spacing.medium,
+    ...elevation.card,
+  },
+  essentialIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.small,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.small,
+  },
+  essentialLabel: { color: colors.textPrimary, fontWeight: '700' },
+  essentialValue: { fontSize: 13, lineHeight: 19, marginTop: 3 },
   factIcon: {
     width: 38,
     height: 38,
@@ -731,7 +1207,36 @@ const styles = StyleSheet.create({
     marginTop: spacing.small,
   },
   noticeTitle: { color: colors.textPrimary, fontWeight: '700', fontSize: 16 },
-  progressText: { marginBottom: spacing.small },
+  checklistSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.small,
+  },
+  progressText: { flex: 1, marginBottom: spacing.small },
+  checklistPercent: { color: colors.primary, fontWeight: '700' },
+  checklistProgressTrack: {
+    height: 10,
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+    backgroundColor: colors.skeleton,
+    marginBottom: spacing.medium,
+  },
+  checklistProgressFill: {
+    height: '100%',
+    backgroundColor: colors.secondary,
+    borderRadius: radius.pill,
+  },
+  resetButton: {
+    minHeight: 48,
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.small,
+  },
+  disabledButton: { opacity: 0.45 },
+  resetLabel: { color: colors.primary, fontSize: 13, fontWeight: '700' },
   checklist: { gap: spacing.small },
   checkRow: {
     minHeight: 54,
@@ -826,6 +1331,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  entryCountry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.small,
+  },
+  entryFlag: { width: 45, height: 32, borderRadius: 4, resizeMode: 'cover' },
+  entryDate: { fontSize: 12, marginTop: 2 },
+  entryRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: spacing.small,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+  },
+  ratingValue: { color: colors.textPrimary, fontSize: 12, fontWeight: '700' },
+  journalEmpty: {
+    alignItems: 'center',
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.medium,
+    padding: spacing.large,
+    gap: spacing.small,
+  },
+  journalEmptyIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   entryActionButton: {
     minWidth: 48,

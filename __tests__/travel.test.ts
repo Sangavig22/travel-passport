@@ -2,6 +2,7 @@
 import { waitFor } from '@testing-library/react-native';
 import { store } from '../src/app/store';
 import travelReducer, {
+  checklistReset,
   checklistTaskToggled,
   hydrateTravelData,
   journalEntryDeleted,
@@ -67,6 +68,14 @@ describe('travel companion persistence', () => {
         journalEntries: [validEntry],
       });
     });
+    store.dispatch(checklistReset('JPN'));
+    await waitFor(async () => {
+      const stored = await AsyncStorage.getItem(travelStorageKey);
+      expect(JSON.parse(stored as string)).toEqual({
+        completedTasks: {},
+        journalEntries: [validEntry],
+      });
+    });
   });
 });
 
@@ -101,6 +110,8 @@ describe('travel companion reducer', () => {
       checklistTaskToggled({ countryCode: 'JPN', taskId: 'passport' }),
     );
     expect(state.completedTasks.JPN).toEqual([]);
+    state = travelReducer(state, checklistReset('FRA'));
+    expect(state.completedTasks).toEqual({ JPN: [] });
   });
 
   test('validates, trims, edits, and deletes journal entries', () => {

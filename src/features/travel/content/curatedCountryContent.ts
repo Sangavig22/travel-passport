@@ -6,6 +6,13 @@ export type CuratedFact = {
 };
 
 export type CuratedAttraction = CuratedFact & {
+  location: string;
+  whyFamous: string;
+  additionalInfo: string;
+  imageUrl: string;
+  imageAuthor: string;
+  imageLicense: string;
+  imageSourceUrl: string;
   category: 'Historical' | 'Cultural' | 'Nature' | 'Architecture' | 'Landmark';
   icon: 'map-pin' | 'globe' | 'home' | 'compass';
 };
@@ -16,6 +23,16 @@ export const curatedAttractions: Record<string, CuratedAttraction[]> = {
   JPN: [
     {
       title: 'Mount Fuji',
+      location: 'Yamanashi & Shizuoka prefectures',
+      whyFamous:
+        'Its cultural and spiritual significance has inspired worship and art for centuries.',
+      additionalInfo:
+        'The Japan National Tourism Organization identifies Mount Fuji as Japan’s highest mountain and a place of spiritual significance. Check current local guidance before planning a visit.',
+      imageUrl:
+        'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/MountFuji.jpg/960px-MountFuji.jpg',
+      imageAuthor: 'Joe Jones',
+      imageLicense: 'CC BY-SA 2.0',
+      imageSourceUrl: 'https://commons.wikimedia.org/wiki/File:MountFuji.jpg',
       category: 'Nature',
       icon: 'globe',
       description:
@@ -25,6 +42,17 @@ export const curatedAttractions: Record<string, CuratedAttraction[]> = {
     },
     {
       title: 'Historic Monuments of Ancient Kyoto',
+      location: 'Kyoto, Kyoto Prefecture',
+      whyFamous:
+        'UNESCO recognizes 17 component sites for their historic architecture and garden design.',
+      additionalInfo:
+        'The UNESCO listing brings together temples, shrines, and a castle. The linked listing describes the protected sites and their cultural value.',
+      imageUrl:
+        'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Kiyomizu-dera_1.jpg/960px-Kiyomizu-dera_1.jpg',
+      imageAuthor: 'Felix Filnkössl',
+      imageLicense: 'CC BY-SA 3.0',
+      imageSourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Kiyomizu-dera_1.jpg',
       category: 'Historical',
       icon: 'home',
       description:
@@ -34,6 +62,17 @@ export const curatedAttractions: Record<string, CuratedAttraction[]> = {
     },
     {
       title: 'Gion Festival',
+      location: 'Kyoto, Kyoto Prefecture',
+      whyFamous:
+        'It is one of Kyoto’s best-known festivals, with processions and traditions documented by JNTO.',
+      additionalInfo:
+        'Festival dates and events vary. The linked Japan National Tourism Organization page provides current event context; check local notices before visiting.',
+      imageUrl:
+        'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Gion_Matsuri.jpg/960px-Gion_Matsuri.jpg',
+      imageAuthor: 'Rodrigo2803',
+      imageLicense: 'CC BY-SA 4.0',
+      imageSourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Gion_Matsuri.jpg',
       category: 'Cultural',
       icon: 'map-pin',
       description:

@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import type { ReactElement } from 'react';
 import { useGetCountryByCodeQuery } from '../src/features/countries/api/countriesApi';
+import { useGetCountryTravelContentQuery } from '../src/features/travel/api/travelContentApi';
 import { CountryDetailsScreen } from '../src/features/countries/screens/CountryDetailsScreen';
 import type { Country } from '../src/features/countries/types/country';
 import {
@@ -23,6 +24,9 @@ jest.mock('../src/features/countries/api/countriesApi', () => ({
   useGetCountriesQuery: jest.fn(),
   useGetCountryByCodeQuery: jest.fn(),
 }));
+jest.mock('../src/features/travel/api/travelContentApi', () => ({
+  useGetCountryTravelContentQuery: jest.fn(),
+}));
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: mockNavigate }),
@@ -39,6 +43,7 @@ const japan: Country = {
   languages: { jpn: 'Japanese' },
 };
 const countryQuery = jest.mocked(useGetCountryByCodeQuery);
+const travelContentQuery = jest.mocked(useGetCountryTravelContentQuery);
 function queryResult(overrides: Record<string, unknown> = {}) {
   return {
     data: japan,
@@ -74,6 +79,12 @@ function renderScreen(node: ReactElement, testStore = makeStore()) {
 beforeEach(() => {
   jest.clearAllMocks();
   countryQuery.mockReturnValue(queryResult());
+  travelContentQuery.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn(),
+  } as never);
 });
 
 describe('travel companion country screens', () => {
@@ -105,7 +116,7 @@ describe('travel companion country screens', () => {
         />
       </Provider>,
     );
-    expect(getByText('More place guides are coming soon')).toBeTruthy();
+    expect(getByText('No reliable attraction pages found')).toBeTruthy();
     open.mockRestore();
   });
 
@@ -119,6 +130,148 @@ describe('travel companion country screens', () => {
     expect(getByText('Japanese')).toBeTruthy();
     expect(getByText('Sushi and sashimi')).toBeTruthy();
     expect(getByText('Japanese matsuri')).toBeTruthy();
+  });
+
+  test('shows loading and retry states for dynamic attraction discovery', () => {
+    const refetch = jest.fn();
+    const france: Country = {
+      ...japan,
+      cca2: 'FR',
+      cca3: 'FRA',
+      name: { common: 'France', official: 'French Republic' },
+    };
+    countryQuery.mockReturnValue(queryResult({ data: france }));
+    travelContentQuery.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      refetch,
+    } as never);
+    const screen = renderScreen(
+      <AttractionsScreen
+        route={{ params: { countryCode: 'FRA' } } as never}
+        navigation={{} as never}
+      />,
+    );
+    expect(screen.getByLabelText('Loading travel discovery')).toBeTruthy();
+
+    travelContentQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    } as never);
+    screen.rerender(
+      <Provider store={makeStore()}>
+        <AttractionsScreen
+          route={{ params: { countryCode: 'FRA' } } as never}
+          navigation={{} as never}
+        />
+      </Provider>,
+    );
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Retry loading attractions' }),
+    );
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('shows country-matched dynamic places with their source and image license', () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const sriLanka: Country = {
+      ...japan,
+      cca2: 'LK',
+      cca3: 'LKA',
+      name: {
+        common: 'Sri Lanka',
+        official: 'Democratic Socialist Republic of Sri Lanka',
+      },
+      capital: ['Sri Jayawardenepura Kotte'],
+    };
+    countryQuery.mockReturnValue(queryResult({ data: sriLanka }));
+    travelContentQuery.mockReturnValue({
+      data: {
+        attractions: [
+          {
+            id: 1,
+            countryCode: 'LKA',
+            countryName: 'Sri Lanka',
+            title: 'Colombo',
+            description: 'A city in Sri Lanka.',
+            articleUrl: 'https://en.wikipedia.org/wiki/Colombo',
+            imageUrl: 'https://upload.wikimedia.org/example.jpg',
+            imageAuthor: 'Test Photographer',
+            imageLicense: 'CC BY-SA 4.0',
+            imageLicenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+            imageSourceUrl:
+              'https://commons.wikimedia.org/wiki/File:Colombo.jpg',
+          },
+        ],
+        culture: [],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+    } as never);
+    const { getByText, getAllByText, getByRole } = renderScreen(
+      <AttractionsScreen
+        route={{ params: { countryCode: 'LKA' } } as never}
+        navigation={{} as never}
+      />,
+    );
+    expect(getByText('Popular attractions')).toBeTruthy();
+    expect(getByText('Colombo')).toBeTruthy();
+    expect(getAllByText('Sri Lanka').length).toBeGreaterThan(0);
+    expect(getByText(/Test Photographer.*CC BY-SA 4.0/)).toBeTruthy();
+    expect(travelContentQuery).toHaveBeenCalledWith(
+      { countryCode: 'LKA', countryName: 'Sri Lanka' },
+      { skip: false },
+    );
+    fireEvent.press(getByRole('link', { name: 'Read Colombo on Wikipedia' }));
+    fireEvent.press(getByRole('link', { name: /Image by Test Photographer/ }));
+    expect(open).toHaveBeenCalledWith('https://en.wikipedia.org/wiki/Colombo');
+    expect(open).toHaveBeenCalledWith(
+      'https://commons.wikimedia.org/wiki/File:Colombo.jpg',
+    );
+    open.mockRestore();
+  });
+
+  test('shows dynamically retrieved culture pages for a non-curated country', () => {
+    const france: Country = {
+      ...japan,
+      cca2: 'FR',
+      cca3: 'FRA',
+      name: { common: 'France', official: 'French Republic' },
+      languages: { fra: 'French' },
+    };
+    countryQuery.mockReturnValue(queryResult({ data: france }));
+    travelContentQuery.mockReturnValue({
+      data: {
+        attractions: [],
+        culture: [
+          {
+            id: 2,
+            countryCode: 'FRA',
+            countryName: 'France',
+            title: 'Culture of France',
+            description: 'The culture of France has a long history.',
+            articleUrl: 'https://en.wikipedia.org/wiki/Culture_of_France',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+    } as never);
+    const { getByText, getByRole } = renderScreen(
+      <CultureScreen
+        route={{ params: { countryCode: 'FRA' } } as never}
+        navigation={{} as never}
+      />,
+    );
+    expect(getByText('Culture of France')).toBeTruthy();
+    expect(
+      getByRole('link', { name: 'Read Culture of France on Wikipedia' }),
+    ).toBeTruthy();
   });
 
   test('renders currency and languages and toggles persisted checklist state', () => {
@@ -139,6 +292,14 @@ describe('travel companion country screens', () => {
     expect(testStore.getState().travel.completedTasks.JPN).toEqual([
       'passport',
     ]);
+    const alertSpy = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation((_title, _message, buttons) => {
+        buttons?.find(button => button.text === 'Reset')?.onPress?.();
+      });
+    fireEvent.press(getByRole('button', { name: 'Reset travel checklist' }));
+    expect(testStore.getState().travel.completedTasks.JPN).toBeUndefined();
+    alertSpy.mockRestore();
   });
 
   test('creates, edits and confirms deletion of a journal memory', () => {
