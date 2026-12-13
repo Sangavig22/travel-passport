@@ -15,6 +15,7 @@ import {
 import { DiscoverScreen } from '../src/features/countries/screens/DiscoverScreen';
 import { CountryDetailsScreen } from '../src/features/countries/screens/CountryDetailsScreen';
 import { FavouritesScreen } from '../src/features/favourites/screens/FavouritesScreen';
+import { PassportScreen } from '../src/features/visited/screens/PassportScreen';
 import type { Country } from '../src/features/countries/types/country';
 import type { CountryRegion } from '../src/features/countries/types/region';
 import { useDebouncedValue } from '../src/features/countries/hooks/useDebouncedValue';
@@ -32,6 +33,9 @@ import { filterCountries } from '../src/features/countries/utils/filterCountries
 import favouritesReducer, {
   hydrateFavourites,
 } from '../src/features/favourites/state/favouritesSlice';
+import visitedReducer, {
+  hydrateVisitedCountries,
+} from '../src/features/visited/state/visitedSlice';
 
 const mockNavigate = jest.fn();
 
@@ -465,6 +469,41 @@ describe('country details screen', () => {
   });
 });
 
+describe('my travel passport screen', () => {
+  test('shows separate visited and favourite counts and catalogue progress', () => {
+    query.mockReturnValue(queryResult({ data: discoveryCountries }));
+    const { getByText, getByRole } = renderWithFavourites(
+      <PassportScreen />,
+      ['FRA'],
+      ['LKA'],
+    );
+
+    expect(getByText('Countries visited')).toBeTruthy();
+    expect(getByText('Saved favourites')).toBeTruthy();
+    expect(getByText('1 of 8 countries')).toBeTruthy();
+    expect(getByText('12.5%')).toBeTruthy();
+    fireEvent.press(getByRole('button', { name: 'Explore countries' }));
+    expect(mockNavigate).toHaveBeenCalledWith('Discover');
+  });
+
+  test('marks a country visited from its detail screen', () => {
+    detailsQuery.mockReturnValue(queryResult({ data: norway }));
+    const testStore = createFavouritesStore();
+    const props = {
+      route: { params: { countryCode: 'NOR' } } as never,
+      navigation: { setOptions: jest.fn() } as never,
+    };
+    const { getByRole } = render(
+      <Provider store={testStore}>
+        <CountryDetailsScreen {...props} />
+      </Provider>,
+    );
+
+    fireEvent.press(getByRole('button', { name: 'Mark country as visited' }));
+    expect(testStore.getState().visited.countryCodes).toEqual(['NOR']);
+  });
+});
+
 describe('favourites screen', () => {
   test('shows the empty state and links back to Discover', () => {
     const { getByText, getByRole } = renderWithFavourites(<FavouritesScreen />);
@@ -493,16 +532,28 @@ describe('favourites screen', () => {
   });
 });
 
-function createFavouritesStore(codes: string[] = []) {
+function createFavouritesStore(
+  codes: string[] = [],
+  visitedCodes: string[] = [],
+) {
   const testStore = configureStore({
-    reducer: { favourites: favouritesReducer },
+    reducer: { favourites: favouritesReducer, visited: visitedReducer },
   });
   testStore.dispatch(hydrateFavourites.fulfilled(codes, 'test', undefined));
+  testStore.dispatch(
+    hydrateVisitedCountries.fulfilled(visitedCodes, 'test', undefined),
+  );
   return testStore;
 }
 
-function renderWithFavourites(node: ReactElement, codes: string[] = []) {
+function renderWithFavourites(
+  node: ReactElement,
+  codes: string[] = [],
+  visitedCodes: string[] = [],
+) {
   return render(
-    <Provider store={createFavouritesStore(codes)}>{node}</Provider>,
+    <Provider store={createFavouritesStore(codes, visitedCodes)}>
+      {node}
+    </Provider>,
   );
 }

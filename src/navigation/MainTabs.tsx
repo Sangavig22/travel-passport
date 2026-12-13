@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from './types';
 import { DiscoverScreen } from '../features/countries/screens/DiscoverScreen';
 import { FavouritesScreen } from '../features/favourites/screens/FavouritesScreen';
+import { PassportScreen } from '../features/visited/screens/PassportScreen';
 import { AppIcon } from '../components/shared/AppIcon';
 import { colors, spacing } from '../theme/tokens';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
@@ -17,6 +18,10 @@ function DiscoverTabIcon({ color, size }: { color: string; size: number }) {
 
 function FavouritesTabIcon({ color, size }: { color: string; size: number }) {
   return <AppIcon name="heart" color={color} size={size} />;
+}
+
+function PassportTabIcon({ color, size }: { color: string; size: number }) {
+  return <AppIcon name="book-open" color={color} size={size} />;
 }
 
 function HeaderActions() {
@@ -66,6 +71,11 @@ export function MainTabs() {
         name="Favourites"
         component={FavouritesScreen}
         options={{ tabBarIcon: FavouritesTabIcon }}
+      />
+      <Tab.Screen
+        name="Passport"
+        component={PassportScreen}
+        options={{ title: 'My Passport', tabBarIcon: PassportTabIcon }}
       />
     </Tab.Navigator>
   );

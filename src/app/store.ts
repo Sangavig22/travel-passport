@@ -13,10 +13,18 @@ import favouritesReducer, {
 } from '../features/favourites/state/favouritesSlice';
 import { saveFavourites } from '../features/favourites/services/favouritesStorage';
 import { countriesApi } from '../features/countries/api/countriesApi';
+import visitedReducer, {
+  visitedCountryAdded,
+  visitedCountryRemoved,
+  visitedCountriesPersisted,
+  visitedCountriesPersistenceFailed,
+} from '../features/visited/state/visitedSlice';
+import { saveVisitedCountries } from '../features/visited/services/visitedStorage';
 
 const rootReducer = combineReducers({
   auth: authReducer,
   favourites: favouritesReducer,
+  visited: visitedReducer,
   [countriesApi.reducerPath]: countriesApi.reducer,
 });
 
@@ -44,12 +52,34 @@ favouritesPersistence.startListening({
   },
 });
 
+const visitedPersistence = createListenerMiddleware<RootState>();
+
+visitedPersistence.startListening({
+  matcher: isAnyOf(visitedCountryAdded, visitedCountryRemoved),
+  effect: async (_action, listenerApi) => {
+    const previousCodes = listenerApi.getOriginalState().visited.countryCodes;
+    const { countryCodes, isHydrated } = listenerApi.getState().visited;
+    const unchanged =
+      previousCodes.length === countryCodes.length &&
+      previousCodes.every((code, index) => code === countryCodes[index]);
+    if (!isHydrated || unchanged) return;
+
+    try {
+      await saveVisitedCountries(countryCodes);
+      listenerApi.dispatch(visitedCountriesPersisted());
+    } catch {
+      listenerApi.dispatch(visitedCountriesPersistenceFailed());
+    }
+  },
+});
+
 export const store = configureStore({
   reducer: rootReducer,
   middleware: getDefaultMiddleware =>
     getDefaultMiddleware().concat(
       countriesApi.middleware,
       favouritesPersistence.middleware,
+      visitedPersistence.middleware,
     ),
 });
 export type AppDispatch = typeof store.dispatch;

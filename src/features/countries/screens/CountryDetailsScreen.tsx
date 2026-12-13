@@ -11,6 +11,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppIcon } from '../../../components/shared/AppIcon';
 import { AppText } from '../../../components/shared/AppText';
 import { useFavourite } from '../../favourites/hooks/useFavourite';
+import { useVisitedCountry } from '../../visited/hooks/useVisitedCountry';
 import { useGetCountryByCodeQuery } from '../api/countriesApi';
 import type { Country } from '../types/country';
 import {
@@ -166,6 +167,34 @@ function FavouriteAction({ countryCode }: { countryCode: string }) {
   );
 }
 
+function VisitedAction({ countryCode }: { countryCode: string }) {
+  const { isVisited, toggleVisited } = useVisitedCountry(countryCode);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        isVisited ? 'Unmark country as visited' : 'Mark country as visited'
+      }
+      accessibilityState={{ selected: isVisited }}
+      onPress={toggleVisited}
+      style={({ pressed }) => [
+        styles.visitedButton,
+        isVisited && styles.visitedSelected,
+        pressed && styles.pressed,
+      ]}
+    >
+      <AppIcon
+        name={isVisited ? 'check-circle' : 'map-pin'}
+        color={colors.primary}
+        size={19}
+      />
+      <AppText style={styles.visitedLabel}>
+        {isVisited ? 'Visited' : 'Mark as visited'}
+      </AppText>
+    </Pressable>
+  );
+}
+
 export function CountryDetailsScreen({ route, navigation }: Props) {
   const { countryCode } = route.params;
   const { data, isLoading, isError, refetch } =
@@ -233,6 +262,7 @@ export function CountryDetailsScreen({ route, navigation }: Props) {
         </View>
       )}
       <CountryHero country={country} />
+      <VisitedAction countryCode={country.cca3} />
       <DetailSection
         title="At a glance"
         rows={[
@@ -371,6 +401,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   favouriteSelected: { backgroundColor: colors.primarySoft },
+  visitedButton: {
+    minHeight: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.small,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.medium,
+    marginTop: spacing.medium,
+  },
+  visitedSelected: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primarySoft,
+  },
+  visitedLabel: { color: colors.primary, fontWeight: '700' },
   regionPill: {
     alignSelf: 'flex-start',
     borderRadius: radius.pill,

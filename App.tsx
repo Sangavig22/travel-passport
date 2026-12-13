@@ -5,12 +5,14 @@ import { RootNavigator } from './src/navigation/RootNavigator';
 import { store } from './src/app/store';
 import { restoreSession } from './src/features/auth/state/authSlice';
 import { hydrateFavourites } from './src/features/favourites/state/favouritesSlice';
+import { hydrateVisitedCountries } from './src/features/visited/state/visitedSlice';
 import { useEffect } from 'react';
 
 function AppContent() {
   useEffect(() => {
     store.dispatch(restoreSession()).then(() => undefined);
     store.dispatch(hydrateFavourites()).then(() => undefined);
+    store.dispatch(hydrateVisitedCountries()).then(() => undefined);
   }, []);
   return (
     <NavigationContainer>

@@ -1,7 +1,11 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
 export type AuthStackParamList = { Login: undefined; Register: undefined };
-export type MainTabParamList = { Discover: undefined; Favourites: undefined };
+export type MainTabParamList = {
+  Discover: undefined;
+  Favourites: undefined;
+  Passport: undefined;
+};
 export type MainStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   CountryDetails: { countryCode: string };

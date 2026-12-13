@@ -1,0 +1,40 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+export const visitedStorageKey = '@travel_passport/visited';
+
+function normalizeCodes(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const codes = value.flatMap(item => {
+    if (typeof item !== 'string') return [];
+    const code = item.trim().toUpperCase();
+    return /^[A-Z]{3}$/.test(code) ? [code] : [];
+  });
+  return [...new Set(codes)];
+}
+
+export async function loadVisitedCountries(): Promise<string[]> {
+  const stored = await AsyncStorage.getItem(visitedStorageKey);
+  if (stored === null) return [];
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stored);
+  } catch {
+    await AsyncStorage.removeItem(visitedStorageKey);
+    return [];
+  }
+
+  const codes = normalizeCodes(parsed);
+  if (!Array.isArray(parsed)) await AsyncStorage.removeItem(visitedStorageKey);
+  return codes;
+}
+
+let pendingWrite: Promise<void> = Promise.resolve();
+
+export function saveVisitedCountries(countryCodes: string[]): Promise<void> {
+  const value = JSON.stringify(normalizeCodes(countryCodes));
+  pendingWrite = pendingWrite
+    .catch(() => undefined)
+    .then(() => AsyncStorage.setItem(visitedStorageKey, value));
+  return pendingWrite;
+}
